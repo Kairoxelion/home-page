@@ -7,14 +7,22 @@
 const $ = (id) => document.getElementById(id);
 const canvas = $("canvas");
 
-// 우주선이 움직일 수 있는 범위 (가운데에서 좌우 x, 위아래 y)
-const 범위 = { x: 8, y: 4.8 };
-
 // 우주선의 충돌 판정: 몸통 앞, 몸통 뒤, 양쪽 날개에 공을 하나씩 둔다 [x, y, z, 반지름]
 const 충돌공들 = [[0, 0, -1, 0.35], [0, 0, 0.5, 0.55], [-1.2, 0, 0.8, 0.3], [1.2, 0, 0.8, 0.3]];
 
 // ---------- 게임에서 기억할 것들 ----------
-const 우주선 = { x: 0, y: 0, vx: 0, vy: 0, 기울기: 0, 들림: 0, 틀기: 0 };
+const 우주선 = 새우주선();
+function 새우주선() {
+  return {
+    x: 0, y: 0, z: 0,            // 우주에서의 위치
+    vx: 0, vy: 0, vz: 0,         // 실제로 움직이는 방향과 빠르기
+    방위: 0, 고도: 0,            // 기체가 보는 방향 (좌우 각도, 위아래 각도)
+    방위속도: 0, 고도속도: 0,    // 방향이 바뀌는 빠르기
+    옆: 0, 위: 0,                // 부드럽게 만든 조종 입력 (-1 ~ 1)
+    빠르기: 설정.우주선속도,
+    기울기: 0, 들림: 0, 틀기: 0, // 보이는 기체 각도
+  };
+}
 let 물건들 = [];   // 날아오는 운석, 별, 방패, 포탈
 let 잔상들 = [];   // 잔상 소행성이 지나간 자국
 let 조각들 = [];   // 부딪혔을 때 튀는 조각
@@ -48,44 +56,80 @@ const 방향키 = {
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
   ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1],
 };
+const 부스트키 = new Set(["Space", "ShiftLeft", "ShiftRight"]);
 const 눌린키 = new Set();
-let 목표 = null;       // 마우스나 손가락이 정한 자리 { x, y }
+const 조이 = { x: 0, y: 0 };  // 마우스나 손가락이 정한 방향 (-1 ~ 1)
 let 터치시작 = null;
+let 부스트누름 = false;       // 마우스나 화면 버튼으로 누른 부스트
 
 window.addEventListener("keydown", (e) => {
-  if (!방향키[e.code]) return;
+  if (!방향키[e.code] && !부스트키.has(e.code)) return;
+  if (상태 !== "게임중" && 상태 !== "이동중") return; // 시작 버튼은 평소처럼 눌리게
   눌린키.add(e.code);
-  목표 = null;
+  if (방향키[e.code]) 조이.x = 조이.y = 0;
   e.preventDefault();
 });
 window.addEventListener("keyup", (e) => 눌린키.delete(e.code));
-window.addEventListener("blur", () => 눌린키.clear());
+function 손떼기() {
+  눌린키.clear();
+  조이.x = 조이.y = 0;
+  터치시작 = null;
+  부스트누름 = false;
+}
+window.addEventListener("blur", 손떼기);
 
 const 가두기 = (값, 최대) => Math.max(-최대, Math.min(최대, 값));
+// 가운데 근처는 무시하고, 멀어질수록 점점 세게
+const 조이세기 = (값) => Math.sign(값) * Math.pow(Math.min(1, Math.max(0, Math.abs(값) - 0.07) / 0.6), 1.3);
 
 canvas.addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "mouse") return;
+  if (e.pointerType === "mouse") {
+    if (e.button === 0) 부스트누름 = true;
+    return;
+  }
+  if (터치시작) return;
   canvas.setPointerCapture(e.pointerId);
-  터치시작 = { id: e.pointerId, px: e.clientX, py: e.clientY, x: 우주선.x, y: 우주선.y };
+  터치시작 = { id: e.pointerId, px: e.clientX, py: e.clientY };
 });
 canvas.addEventListener("pointermove", (e) => {
   if (e.pointerType === "mouse") {
-    // 마우스: 가리키는 곳으로 간다. 화면 끝까지 가지 않아도 되게 1.5배
+    // 마우스: 화면 가운데에서 멀수록 그쪽으로 크게 튼다
     const 칸 = canvas.getBoundingClientRect();
-    목표 = {
-      x: 가두기(((e.clientX - 칸.left) / 칸.width * 2 - 1) * 1.5 * 범위.x, 범위.x),
-      y: 가두기(-((e.clientY - 칸.top) / 칸.height * 2 - 1) * 1.5 * 범위.y, 범위.y),
-    };
+    const 반 = Math.min(칸.width, 칸.height) / 2;
+    조이.x = 조이세기((e.clientX - 칸.left - 칸.width / 2) / 반 * 0.8);
+    조이.y = 조이세기(-(e.clientY - 칸.top - 칸.height / 2) / 반 * 0.8);
   } else if (터치시작 && e.pointerId === 터치시작.id) {
-    // 손가락: 민 만큼 움직인다. 손가락이 우주선을 가리지 않는다
-    const 감도 = 22 / Math.min(canvas.clientWidth, canvas.clientHeight);
-    목표 = {
-      x: 가두기(터치시작.x + (e.clientX - 터치시작.px) * 감도, 범위.x),
-      y: 가두기(터치시작.y - (e.clientY - 터치시작.py) * 감도, 범위.y),
-    };
+    // 손가락: 처음 누른 곳이 조종간의 가운데가 된다
+    조이.x = 조이세기((e.clientX - 터치시작.px) / 95);
+    조이.y = 조이세기(-(e.clientY - 터치시작.py) / 95);
   }
 });
-for (const 이름 of ["pointerup", "pointercancel"]) canvas.addEventListener(이름, () => { 터치시작 = null; });
+canvas.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") 조이.x = 조이.y = 0; });
+for (const 이름 of ["pointerup", "pointercancel"]) {
+  window.addEventListener(이름, (e) => {
+    if (e.pointerType === "mouse") 부스트누름 = false;
+    else if (터치시작 && e.pointerId === 터치시작.id) {
+      터치시작 = null;
+      조이.x = 조이.y = 0;
+    }
+  });
+}
+// 휴대폰용 부스트 버튼
+$("boost").addEventListener("pointerdown", (e) => { 부스트누름 = true; e.preventDefault(); });
+for (const 이름 of ["pointerup", "pointercancel", "pointerleave"]) $("boost").addEventListener(이름, () => { 부스트누름 = false; });
+$("boost").addEventListener("contextmenu", (e) => e.preventDefault());
+
+// 지금 조종을 어떻게 하고 있는지 하나로 모은다
+function 입력읽기() {
+  let x = 0, y = 0, 부스트 = 부스트누름;
+  for (const 키 of 눌린키) {
+    if (부스트키.has(키)) { 부스트 = true; continue; }
+    x += 방향키[키][0];
+    y += 방향키[키][1];
+  }
+  if (!x && !y) { x = 조이.x; y = 조이.y; }
+  return { x: 가두기(x, 1), y: 가두기(y, 1), 부스트 };
+}
 
 // ---------- 소리 ----------
 let 오디오 = null;
@@ -119,9 +163,8 @@ function 게임시작() {
   점수 = 0;
   목숨 = 설정.목숨;
   방패있음 = false;
-  Object.assign(우주선, { x: 0, y: 0, vx: 0, vy: 0 });
-  목표 = null;
-  터치시작 = null;
+  Object.assign(우주선, 새우주선(), { vz: -설정.우주선속도 });
+  손떼기();
   $("panel").hidden = true;
   스테이지시작(설정.시작스테이지);
 }
@@ -139,6 +182,7 @@ function 스테이지시작(번호) {
   타이머 = { 운석: 0, 별: 0, 방패: 0, 점수: 0, 성운: 설정.성운간격 - 4 };
   상태 = "게임중";
   분위기바꾸기(스테이지);
+  떠돌이채우기();
   const 정보 = 스테이지들[스테이지 - 1];
   알리기(`스테이지 ${스테이지}<br><b>${정보.이름}</b><small>${정보.안내}</small>`);
   점수판그리기();
@@ -167,7 +211,7 @@ function 포탈들어가기() {
   잔상들 = [];
   성운남은시간 = 0;
   점수판그리기();
-  조각튀기기(우주선.x, 우주선.y, 0, 색.보라, 40);
+  조각튀기기(우주선.x, 우주선.y, 우주선.z, 색.보라, 40);
   소리(200, 1600, 1.4, "triangle");
 }
 
@@ -203,19 +247,34 @@ function 난이도() {
 
 const 사이값 = (작은, 큰) => 작은 + Math.random() * (큰 - 작은);
 const 크기표 = {
-  일반: [0.9, 2.6], 광물: [1, 2.2], 분열: [2.3, 2.9], 별똥별: [0.55, 0.7], 잔상: [1.5, 1.9],
-  화염: [1.3, 1.9], 잔해: [1.6, 2.5], 별: [0.8, 0.8], 방패: [1, 1], 포탈: [3.6, 3.6], 불길: [0.8, 0.8],
+  일반: [1, 2.8], 광물: [1.1, 2.4], 분열: [2.5, 3.2], 별똥별: [0.6, 0.8], 잔상: [1.6, 2.1],
+  화염: [1.4, 2.1], 잔해: [1.8, 2.8], 별: [1.1, 1.1], 방패: [1.3, 1.3], 포탈: [6, 6], 불길: [0.9, 0.9],
+  큰바위: [4, 11], 큰잔해: [5, 11],
 };
 const 좋은것 = new Set(["별", "방패", "포탈"]);
 
+// 우주선이 나아가는 방향을 기준으로 한 앞, 오른쪽, 위쪽
+const 앞 = new THREE.Vector3(), 오른쪽 = new THREE.Vector3(), 윗쪽 = new THREE.Vector3();
+function 진행방향구하기() {
+  const c = Math.cos(우주선.고도);
+  앞.set(-Math.sin(우주선.방위) * c, Math.sin(우주선.고도), -Math.cos(우주선.방위) * c);
+  // 보는 방향과 실제로 미끄러지는 방향을 섞는다
+  임시벡터.set(우주선.vx, 우주선.vy, 우주선.vz);
+  if (임시벡터.lengthSq() > 1) 앞.lerp(임시벡터.normalize(), 0.4).normalize();
+  오른쪽.set(-앞.z, 0, 앞.x).normalize();
+  윗쪽.copy(오른쪽).cross(앞);
+}
+const 임시벡터 = new THREE.Vector3();
+// 우주선 앞쪽으로 얼마, 옆으로 얼마, 위로 얼마 떨어진 자리
+const 앞자리 = (거리, 옆, 위) => new THREE.Vector3(우주선.x, 우주선.y, 우주선.z)
+  .addScaledVector(앞, 거리).addScaledVector(오른쪽, 옆).addScaledVector(윗쪽, 위);
+
 function 물건만들기(종류, 더바꿀것 = {}) {
-  const 빠르기 = 설정.운석속도 * (1 + 난이도() * 0.08);
+  진행방향구하기();
   const m = {
     종류,
     r: 사이값(...크기표[종류]),
-    x: 0, y: 0, z: -시야거리,
-    vx: 0, vy: 0,
-    vz: 빠르기 * 사이값(0.75, 1.4), // 운석마다 빠르기가 다르다
+    x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
     // 아무 방향이나 축으로 삼아 제각각 돈다
     축: new THREE.Vector3(사이값(-1, 1), 사이값(-1, 1), 사이값(-1, 1)).normalize(),
     각도: Math.random() * 6,
@@ -226,41 +285,70 @@ function 물건만들기(종류, 더바꿀것 = {}) {
     모델: Math.floor(Math.random() * 3),
     색: 바위색들[Math.floor(Math.random() * 바위색들.length)],
   };
-  if (종류 === "별" || 종류 === "방패") {
-    m.vz = 50;
+  if (좋은것.has(종류)) {
+    // 별, 방패, 포탈은 제자리에 떠 있다. 우주선이 찾아가서 먹는다
+    const 자리 = 종류 === "포탈" ? 앞자리(190, 사이값(-25, 25), 사이값(-15, 15)) : 앞자리(190, 사이값(-26, 26), 사이값(-16, 16));
+    m.x = 자리.x; m.y = 자리.y; m.z = 자리.z;
     m.축 = 위쪽;
     m.회전 = 2.5;
-  }
-  if (종류 === "포탈") { m.vz = 48; m.회전 = 0; }
-  if (종류 === "분열") m.분열z = 사이값(-125, -85);
-  if (종류 === "별똥별") m.vz *= 2;
-  if (종류 === "화염") m.불길 = 0;
-  if (종류 === "잔상") { m.vz = 빠르기 * 2; m.예고 = 설정.예고시간; m.자국 = 0; }
-
-  // 우주선이 있는 깊이(z = 0)에 왔을 때 지나갈 자리를 정하고 그쪽으로 날아오게 한다
-  let 도착x, 도착y;
-  const 조준 = !좋은것.has(종류) && Math.random() < 설정.조준확률;
-  if (조준) {
-    도착x = 우주선.x + 사이값(-1.5, 1.5);
-    도착y = 우주선.y + 사이값(-1.5, 1.5);
-  } else {
-    const 안쪽 = 종류 === "포탈" ? 0.5 : 좋은것.has(종류) ? 0.85 : 1.15;
-    도착x = 사이값(-1, 1) * 범위.x * 안쪽;
-    도착y = 사이값(-1, 1) * 범위.y * 안쪽;
-  }
-  const 걸릴시간 = 시야거리 / m.vz;
-  m.x = 도착x * (좋은것.has(종류) ? 1 : 1.5) + (좋은것.has(종류) ? 0 : 사이값(-12, 12));
-  m.y = 도착y * (좋은것.has(종류) ? 1 : 1.5) + (좋은것.has(종류) ? 0 : 사이값(-8, 8));
-  m.vx = (도착x - m.x) / 걸릴시간;
-  m.vy = (도착y - m.y) / 걸릴시간;
-  if (종류 === "잔해") {
-    // 잔해는 옆으로 떠다니다가 길 끝에서 튕긴다
-    m.x = 도착x; m.y = 도착y;
-    m.vx = 사이값(4, 8) * (Math.random() < 0.5 ? -1 : 1);
-    m.vy = 사이값(-3, 3);
-    m.vz = 빠르기 * 사이값(0.7, 0.95);
+    if (종류 === "포탈") m.향함 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), 앞);
+  } else if (더바꿀것.x === undefined) {
+    날아오게하기(m);
   }
   물건들.push(Object.assign(m, 더바꿀것));
+}
+
+// 운석을 먼 앞쪽에 놓고, 우주선이 지나갈 자리로 날아오게 한다
+function 날아오게하기(m) {
+  const 배수 = { 별똥별: 4, 잔상: 6, 잔해: 0.8 }[m.종류] || 1;
+  // 운석마다 빠르기가 다르다
+  const 빠르기 = 설정.운석속도 * (1 + 난이도() * 0.08) * 사이값(0.6, 1.5) * 배수;
+  const 우주선빠르기 = Math.hypot(우주선.vx, 우주선.vy, 우주선.vz);
+  const 예고 = m.종류 === "잔상" ? 설정.예고시간 : 0;
+  const 시작 = 앞자리(시야거리, 사이값(-65, 65), 사이값(-45, 45));
+  const 걸릴시간 = (시야거리 - 우주선빠르기 * 예고) / (우주선빠르기 + 빠르기);
+  // 그때 우주선이 있을 자리. 조준한 운석은 바로 그곳으로, 아니면 그 주변으로 간다
+  const 조준 = Math.random() < (m.종류 === "잔상" ? 0.7 : 설정.조준확률);
+  const 표적 = 앞자리(0, 조준 ? 사이값(-3, 3) : 사이값(-42, 42), 조준 ? 사이값(-3, 3) : 사이값(-28, 28));
+  표적.x += 우주선.vx * (걸릴시간 + 예고);
+  표적.y += 우주선.vy * (걸릴시간 + 예고);
+  표적.z += 우주선.vz * (걸릴시간 + 예고);
+  m.x = 시작.x; m.y = 시작.y; m.z = 시작.z;
+  m.vx = (표적.x - 시작.x) / 걸릴시간;
+  m.vy = (표적.y - 시작.y) / 걸릴시간;
+  m.vz = (표적.z - 시작.z) / 걸릴시간;
+  if (m.종류 === "분열") m.분열거리 = 사이값(95, 130);
+  if (m.종류 === "화염") m.불길 = 0;
+  if (m.종류 === "잔상") { m.예고 = 예고; m.자국 = 0; m.표적 = 표적; }
+  if (m.종류 === "잔해") {
+    // 잔해는 이리저리 흔들리며 온다
+    const 방향 = Math.random() * 6;
+    m.흔들방향 = new THREE.Vector3().addScaledVector(오른쪽, Math.cos(방향)).addScaledVector(윗쪽, Math.sin(방향)).multiplyScalar(사이값(7, 14));
+  }
+}
+
+// 커다란 바위와 잔해는 우주에 떠 있다. 멀어지면 앞쪽에 다시 놓아서 우주가 끝없이 이어진다
+function 떠돌이채우기() {
+  for (const [종류, 개수] of Object.entries(스테이지들[스테이지 - 1].떠돌이)) {
+    for (let i = 0; i < 개수; i++) {
+      물건만들기(종류, { x: 0, 떠돌이: true });
+      const m = 물건들[물건들.length - 1];
+      // 처음에는 사방에, 너무 가깝지 않게
+      임시벡터.set(사이값(-1, 1), 사이값(-0.7, 0.7), 사이값(-1, 1)).normalize().multiplyScalar(사이값(110, 시야거리));
+      떠돌이놓기(m, 우주선.x + 임시벡터.x, 우주선.y + 임시벡터.y, 우주선.z + 임시벡터.z);
+    }
+  }
+}
+function 떠돌이놓기(m, x, y, z) {
+  Object.assign(m, { x, y, z, r: 사이값(...크기표[m.종류]), 회전: 사이값(-0.4, 0.4), 사라짐: false });
+  m.vx = 사이값(-2, 2); m.vy = 사이값(-2, 2); m.vz = 사이값(-2, 2);
+}
+function 떠돌이다시놓기(m) {
+  진행방향구하기();
+  const 벌어짐 = Math.random() * 0.95, 둘레 = Math.random() * Math.PI * 2;
+  const 옆 = Math.sin(벌어짐) * (시야거리 + 15);
+  const p = 앞자리(Math.cos(벌어짐) * (시야거리 + 15), Math.cos(둘레) * 옆, Math.sin(둘레) * 옆 * 0.8);
+  떠돌이놓기(m, p.x, p.y, p.z);
 }
 const 바위색들 = ["#a58a78", "#8f8378", "#b08062", "#7f7c84", "#9a7464"].map(색깔);
 
@@ -277,29 +365,31 @@ function 운석뽑기() {
 }
 
 // 운석마다 다른 특별한 행동
-function 특별행동(m, dt) {
-  if (m.종류 === "분열" && m.z > m.분열z) {
+function 특별행동(m, dt, 거리) {
+  if (m.종류 === "분열" && 거리 < m.분열거리) {
     m.사라짐 = true;
     조각튀기기(m.x, m.y, m.z, 색.불, 16, 2);
     소리(300, 120, 0.15, "square", 0.05);
+    진행방향구하기();
     const 첫방향 = Math.random() * 6;
     for (let i = 0; i < 설정.분열개수; i++) {
       // 사방으로 퍼지면서 계속 다가온다
       const 방향 = 첫방향 + (i / 설정.분열개수) * Math.PI * 2;
-      const c = Math.cos(방향), s = Math.sin(방향);
+      const 퍼짐 = new THREE.Vector3().addScaledVector(오른쪽, Math.cos(방향)).addScaledVector(윗쪽, Math.sin(방향));
+      const 세기 = 사이값(2, 7);
       물건만들기("일반", {
-        r: 사이값(0.7, 1), x: m.x + c * 1.2, y: m.y + s * 1.2, z: m.z,
-        vx: m.vx + c * 사이값(2, 5), vy: m.vy + s * 사이값(1.5, 3.5), vz: m.vz * 사이값(0.95, 1.1),
+        r: 사이값(0.8, 1.2), x: m.x + 퍼짐.x * 1.5, y: m.y + 퍼짐.y * 1.5, z: m.z + 퍼짐.z * 1.5,
+        vx: m.vx + 퍼짐.x * 세기, vy: m.vy + 퍼짐.y * 세기, vz: m.vz + 퍼짐.z * 세기,
       });
     }
   }
   if (m.종류 === "화염") {
     m.불길 -= dt;
     if (m.불길 <= 0) {
-      m.불길 = 0.06;
-      // 불길은 운석보다 느려서 뒤로 길게 남는다
-      const 수명 = 사이값(0.7, 1);
-      물건만들기("불길", { x: m.x, y: m.y, z: m.z - m.r, vx: m.vx * 0.6, vy: m.vy * 0.6, vz: m.vz * 0.6, 수명, 처음수명: 수명 });
+      m.불길 = 0.09;
+      // 불길은 거의 제자리에 남아서 운석 뒤로 길게 이어진다
+      const 수명 = 사이값(1.2, 1.7);
+      물건만들기("불길", { x: m.x, y: m.y, z: m.z, vx: m.vx * 0.2, vy: m.vy * 0.2, vz: m.vz * 0.2, 수명, 처음수명: 수명 });
     }
   }
   if (m.종류 === "불길") {
@@ -307,8 +397,8 @@ function 특별행동(m, dt) {
     if (m.수명 <= 0) m.사라짐 = true;
   }
   if (m.종류 === "잔해") {
-    if (Math.abs(m.x) > 범위.x && m.x * m.vx > 0) m.vx *= -1;
-    if (Math.abs(m.y) > 범위.y && m.y * m.vy > 0) m.vy *= -1;
+    const 흔들 = Math.cos(m.나이 * 1.8) * dt;
+    m.x += m.흔들방향.x * 흔들; m.y += m.흔들방향.y * 흔들; m.z += m.흔들방향.z * 흔들;
   }
   if (m.종류 === "잔상") {
     m.자국 -= dt;
@@ -322,7 +412,8 @@ function 특별행동(m, dt) {
 function 조각튀기기(x, y, z, 조각색, 개수, 세기 = 1) {
   for (let i = 0; i < 개수; i++) {
     const 방향 = new THREE.Vector3(사이값(-1, 1), 사이값(-1, 1), 사이값(-1, 1)).normalize().multiplyScalar(사이값(3, 13) * 세기);
-    조각들.push({ x, y, z, vx: 방향.x, vy: 방향.y, vz: 방향.z + 8, 크기: 사이값(0.15, 0.5) * 세기, 색: 조각색, 수명: 사이값(0.4, 0.9) });
+    // 우주선 빠르기를 조금 나눠 줘서 눈앞에서 터지는 모습이 보이게 한다
+    조각들.push({ x, y, z, vx: 방향.x + 우주선.vx * 0.7, vy: 방향.y + 우주선.vy * 0.7, vz: 방향.z + 우주선.vz * 0.7, 크기: 사이값(0.15, 0.5) * 세기, 색: 조각색, 수명: 사이값(0.4, 0.9) });
   }
 }
 
@@ -330,69 +421,91 @@ function 조각튀기기(x, y, z, 조각색, 개수, 세기 = 1) {
 // 빠른 운석이 한 순간에 우주선을 뛰어넘지 않도록,
 // "점"이 아니라 이번에 지나온 "선"이 우주선에 얼마나 가까웠는지 잰다
 const 공자리 = 충돌공들.map(() => new THREE.Vector3());
-const 우주선회전 = new THREE.Quaternion(), 우주선각 = new THREE.Euler();
+const 기체회전 = new THREE.Quaternion(); // 기체가 보는 방향 + 기울기
 
 function 충돌공옮기기() {
-  우주선회전.setFromEuler(우주선각.set(우주선.들림, 우주선.틀기, 우주선.기울기));
-  충돌공들.forEach(([x, y, z], i) => {
-    공자리[i].set(x, y, z).applyQuaternion(우주선회전);
-    공자리[i].x += 우주선.x;
-    공자리[i].y += 우주선.y;
-  });
+  기체회전구하기(우주선, 기체회전);
+  충돌공들.forEach(([x, y, z], i) => 공자리[i].set(x, y, z).applyQuaternion(기체회전));
 }
 
-// 선(ax,ay,az → m의 지금 자리)과 점 p 사이의 가장 짧은 거리
-function 선과의거리(ax, ay, az, m, p) {
-  const dx = m.x - ax, dy = m.y - ay, dz = m.z - az;
+// 선 a→b와 점 p 사이의 가장 짧은 거리
+function 선과의거리(ax, ay, az, bx, by, bz, p) {
+  const dx = bx - ax, dy = by - ay, dz = bz - az;
   const 길이 = dx * dx + dy * dy + dz * dz;
   let t = 길이 > 0 ? ((p.x - ax) * dx + (p.y - ay) * dy + (p.z - az) * dz) / 길이 : 0;
   t = Math.max(0, Math.min(1, t));
   return Math.hypot(ax + dx * t - p.x, ay + dy * t - p.y, az + dz * t - p.z);
 }
 
-function 닿았나(ax, ay, az, m) {
-  if (m.z < -12 || az > 12) return false; // 멀리 있으면 계산하지 않는다
+// a = 우주선에서 본 운석의 아까 자리, b = 지금 자리
+function 닿았나(m, ax, ay, az, bx, by, bz, 거리) {
+  if (거리 > m.r + 16) return false; // 멀리 있으면 계산하지 않는다
   // 별과 방패와 포탈은 넉넉하게 먹는다
-  if (좋은것.has(m.종류)) return 선과의거리(ax, ay, az, m, 공자리[1]) < m.r + (m.종류 === "포탈" ? 0.6 : 1.5);
-  // 운석 모델은 울퉁불퉁해서 반지름을 조금 줄여 판정한다
+  if (좋은것.has(m.종류)) return 선과의거리(ax, ay, az, bx, by, bz, 공자리[1]) < m.r + (m.종류 === "포탈" ? 0 : 2);
+  // 모델이 울퉁불퉁해서 반지름을 조금 줄여 판정한다
+  const 줄임 = m.종류 === "큰잔해" ? 0.65 : 0.88;
   for (let i = 0; i < 공자리.length; i++) {
-    if (선과의거리(ax, ay, az, m, 공자리[i]) < m.r * 0.88 + 충돌공들[i][3]) return true;
+    if (선과의거리(ax, ay, az, bx, by, bz, 공자리[i]) < m.r * 줄임 + 충돌공들[i][3]) return true;
   }
   return false;
 }
 
 // ---------- 매 순간 움직이기 (dt = 지난 시간, 초) ----------
-function 우주선움직이기(dt) {
-  let 가려는x = 0, 가려는y = 0;
-  const 최고 = 설정.우주선속도;
-  if (상태 === "게임중" || 상태 === "이동중") {
-    for (const 키 of 눌린키) { 가려는x += 방향키[키][0]; 가려는y += 방향키[키][1]; }
-    가려는x = 가두기(가려는x, 1) * 최고;
-    가려는y = 가두기(가려는y, 1) * 최고;
-    if (목표) {
-      // 목표에 가까워질수록 천천히
-      가려는x = 가두기((목표.x - 우주선.x) * 9, 최고 * 1.6);
-      가려는y = 가두기((목표.y - 우주선.y) * 9, 최고 * 1.6);
-    }
-  }
-  const 반응 = 1 - Math.exp(-11 * dt);
-  우주선.vx += (가려는x - 우주선.vx) * 반응;
-  우주선.vy += (가려는y - 우주선.vy) * 반응;
-  const 전x = 우주선.x, 전y = 우주선.y;
-  우주선.x = 가두기(우주선.x + 우주선.vx * dt, 범위.x);
-  우주선.y = 가두기(우주선.y + 우주선.vy * dt, 범위.y);
-  // 끝에 닿으면 더 기울지 않게 실제로 움직인 빠르기를 쓴다
-  if (dt > 0) { 우주선.vx = (우주선.x - 전x) / dt; 우주선.vy = (우주선.y - 전y) / dt; }
+// 값을 목표로 부드럽게 옮긴다 (보간). 빠르기가 클수록 금방 따라간다.
+// 프레임이 60이든 240이든 똑같이 움직인다
+const 부드럽게 = (지금, 목표값, 빠르기, dt) => 지금 + (목표값 - 지금) * (1 - Math.exp(-빠르기 * dt));
 
-  // 움직이는 쪽으로 자연스럽게 기울인다
-  const 기울임 = 1 - Math.exp(-8 * dt);
-  우주선.기울기 += (가두기(-우주선.vx * 0.045, 0.85) - 우주선.기울기) * 기울임;
-  우주선.틀기 += (가두기(-우주선.vx * 0.014, 0.3) - 우주선.틀기) * 기울임;
-  우주선.들림 += (가두기(우주선.vy * 0.025, 0.4) - 우주선.들림) * 기울임;
+// 비행: 조종 입력 → 방향이 돌아감 → 그 방향으로 속도가 따라감(관성) → 위치가 바뀜
+function 비행(s, 입력, dt) {
+  // 1. 조종 입력을 부드럽게. 손을 떼면 조금 더 빨리 멈춰서 조종하기 쉽게
+  s.옆 = 부드럽게(s.옆, 입력.x, 입력.x ? 설정.조종반응 : 설정.조종반응 * 1.3, dt);
+  s.위 = 부드럽게(s.위, 입력.y, 입력.y ? 설정.조종반응 : 설정.조종반응 * 1.3, dt);
+
+  // 2. 방향 돌리기. 수직에 가까워지면 천천히 막아서 뒤집히지 않게 한다
+  s.방위속도 = 부드럽게(s.방위속도, -s.옆 * 설정.선회속도, 12, dt);
+  const 남은각 = Math.max(0, 1.2 - s.고도 * Math.sign(s.위));
+  s.고도속도 = 부드럽게(s.고도속도, s.위 * 설정.상하속도 * Math.min(1, 남은각 * 2.5), 12, dt);
+  s.방위 += s.방위속도 * dt;
+  s.고도 = 가두기(s.고도 + s.고도속도 * dt, 1.2);
+
+  // 3. 가속과 감속
+  const 부스트 = 입력.부스트;
+  s.빠르기 = 부드럽게(s.빠르기, 부스트 ? 설정.부스트속도 : 설정.우주선속도, 부스트 ? 2.6 : 1.8, dt);
+
+  // 4. 가고 싶은 속도 = 앞으로 + 옆으로 살짝 밀기(누르자마자 반응하는 느낌)
+  const sy = Math.sin(s.방위), cy = Math.cos(s.방위), sp = Math.sin(s.고도), cp = Math.cos(s.고도);
+  const 옆밀기 = s.옆 * 13, 위밀기 = s.위 * 11;
+  const tx = -sy * cp * s.빠르기 + cy * 옆밀기 + sy * sp * 위밀기;
+  const ty = sp * s.빠르기 + cp * 위밀기;
+  const tz = -cy * cp * s.빠르기 - sy * 옆밀기 + cy * sp * 위밀기;
+  // 5. 관성: 실제 속도는 조금 늦게 따라온다
+  s.vx = 부드럽게(s.vx, tx, 설정.관성, dt);
+  s.vy = 부드럽게(s.vy, ty, 설정.관성, dt);
+  s.vz = 부드럽게(s.vz, tz, 설정.관성, dt);
+  s.x += s.vx * dt;
+  s.y += s.vy * dt;
+  s.z += s.vz * dt;
+
+  // 6. 보이는 기체 각도: 도는 쪽으로 눕고(Banking), 오르내릴 때 코를 든다(Pitch)
+  s.기울기 = 부드럽게(s.기울기, -s.옆 * 0.95, 6.5, dt);
+  s.틀기 = 부드럽게(s.틀기, -s.옆 * 0.22, 6, dt);
+  s.들림 = 부드럽게(s.들림, s.위 * 0.38, 6, dt);
+}
+
+// 아주 멀리 가면 숫자가 커져 계산이 흐려진다. 가끔 모두를 통째로 원점 근처로 옮긴다
+function 원점으로옮기기() {
+  if (Math.abs(우주선.x) + Math.abs(우주선.y) + Math.abs(우주선.z) < 3000) return;
+  const { x, y, z } = 우주선;
+  for (const 것 of [...물건들, ...잔상들, ...조각들, ...물건들.filter((m) => m.표적).map((m) => m.표적), 우주선]) {
+    것.x -= x; 것.y -= y; 것.z -= z;
+  }
+  온거리.x += x; 온거리.y += y; 온거리.z += z;
 }
 
 function 움직이기(dt) {
-  우주선움직이기(dt);
+  const 전 = { x: 우주선.x, y: 우주선.y, z: 우주선.z };
+  const 조종중 = 상태 === "게임중" || 상태 === "이동중";
+  비행(우주선, 조종중 ? 입력읽기() : { x: 0, y: 0, 부스트: false }, dt);
   for (const p of 조각들) { p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.수명 -= dt; }
   조각들 = 조각들.filter((p) => p.수명 > 0);
   for (const g of 잔상들) g.수명 -= dt;
@@ -439,32 +552,42 @@ function 움직이기(dt) {
   타이머.운석 += dt;
   타이머.별 += dt;
   타이머.방패 += dt;
-  if (타이머.운석 > Math.max(0.16, 설정.운석간격 * Math.pow(0.9, 난이도()))) { 타이머.운석 = 0; 물건만들기(운석뽑기()); }
+  if (타이머.운석 > Math.max(0.12, 설정.운석간격 * Math.pow(0.91, 난이도()))) { 타이머.운석 = 0; 물건만들기(운석뽑기()); }
   if (타이머.별 > 설정.별간격) { 타이머.별 = 0; 물건만들기("별"); }
   if (타이머.방패 > 설정.방패간격) { 타이머.방패 = 0; 물건만들기("방패"); }
 
   // 물건이 다가오고, 우주선에 닿았는지 확인하기
   충돌공옮기기();
+  진행방향구하기();
+  const 보는쪽 = 앞.clone();
   for (const m of 물건들) {
     m.나이 += dt;
     if (m.예고 > 0) { m.예고 -= dt; continue; } // 길을 예고하는 동안은 기다린다
-    const ax = m.x, ay = m.y, az = m.z;
+    // 우주선에서 본 자리로 계산한다 (우주선도 운석도 움직이므로)
+    const ax = m.x - 전.x, ay = m.y - 전.y, az = m.z - 전.z;
     m.x += m.vx * dt;
     m.y += m.vy * dt;
     m.z += m.vz * dt;
     m.각도 += m.회전 * dt;
-    특별행동(m, dt);
+    let bx = m.x - 우주선.x, by = m.y - 우주선.y, bz = m.z - 우주선.z;
+    const 거리 = Math.hypot(bx, by, bz);
+    특별행동(m, dt, 거리);
     if (m.사라짐) continue;
-    if (닿았나(ax, ay, az, m)) 부딪힘(m);
-    else if (az < 0 && m.z >= 0 && !좋은것.has(m.종류) && m.종류 !== "불길") 스쳐감(m);
+    const 앞뒤 = bx * 보는쪽.x + by * 보는쪽.y + bz * 보는쪽.z; // +면 앞, -면 뒤
+    if (닿았나(m, ax, ay, az, bx, by, bz, 거리)) 부딪힘(m);
+    else if (앞뒤 < 0 && ax * 보는쪽.x + ay * 보는쪽.y + az * 보는쪽.z >= 0) 스쳐감(m, 거리);
     if (상태 !== "게임중") return;
+    // 너무 멀어지거나 뒤로 지나간 것은 치운다
+    if (거리 > 시야거리 + 90 || (앞뒤 < 0 && 거리 > 130)) m.사라짐 = true;
   }
-  물건들 = 물건들.filter((m) => !m.사라짐 && m.z < 14);
+  for (const m of 물건들) if (m.떠돌이 && m.사라짐) 떠돌이다시놓기(m);
+  물건들 = 물건들.filter((m) => !m.사라짐);
+  원점으로옮기기();
 }
 
 // 아슬아슬하게 피하면 "휙" 소리와 함께 살짝 흔들린다
-function 스쳐감(m) {
-  if (Math.hypot(m.x - 우주선.x, m.y - 우주선.y) > m.r + 2.6) return;
+function 스쳐감(m, 거리) {
+  if (좋은것.has(m.종류) || m.종류 === "불길" || 거리 > m.r + 4) return;
   흔들림 = Math.max(흔들림, 0.12);
   소리(260, 70, 0.22, "triangle", 0.09);
 }
@@ -486,7 +609,7 @@ function 부딪힘(m) {
     m.사라짐 = true;
     무적시간 = 1.5;
     흔들림 = 0.5;
-    조각튀기기(우주선.x, 우주선.y, -1, 색.불, 30);
+    조각튀기기(우주선.x, 우주선.y, 우주선.z, 색.불, 30);
     소리(220, 50, 0.35, "sawtooth");
     if (방패있음) 방패있음 = false;
     else 목숨 -= 1;
@@ -499,7 +622,6 @@ function 부딪힘(m) {
 function 그리기(dt) {
   장면그리기({
     우주선, 물건들, 잔상들, 조각들, 상태, 무적시간, 방패있음, 흔들림, 성운농도,
-    전진속도: 설정.운석속도 * (1 + 난이도() * 0.08),
   }, dt);
 }
 

@@ -4,7 +4,7 @@
 //  Three.js라는 무료 3D 도구(THREE)를 사용합니다.
 //
 //  좌표: x = 좌우, y = 위아래, z = 앞뒤
-//  우주선은 z = 0에 있고, 먼 앞쪽은 z가 음수(-)입니다.
+//  우주선은 이 공간을 실제로 날아다니고, 카메라가 뒤를 따라갑니다.
 // =====================================================
 
 const 시야거리 = 260; // 운석이 나타나는 먼 거리
@@ -20,7 +20,7 @@ const 화면 = new THREE.WebGLRenderer({
 
 const 세상 = new THREE.Scene();
 세상.background = new THREE.Color();
-세상.fog = new THREE.Fog(0x000000, 90, 시야거리);
+세상.fog = new THREE.Fog(0x000000, 100, 시야거리);
 const 카메라 = new THREE.PerspectiveCamera(62, 1, 0.3, 2000);
 카메라.position.set(0, 2.8, 11.5);
 
@@ -221,15 +221,15 @@ const 빛재질 = (더) => new THREE.MeshBasicMaterial({ transparent: true, blen
 const 금간바위 = [바위모양(41, { 촘촘함: 15, 금: 0.035, 분화구: 3 }), 바위모양(57, { 촘촘함: 15, 금: 0.05, 분화구: 2 })];
 
 const 무리 = {
-  바위0: 무리만들기(바위모양(3), 바위재질(), 50),
-  바위1: 무리만들기(바위모양(11, { 울퉁: 1.1 }), 바위재질(), 50),
-  바위2: 무리만들기(바위모양(23, { 분화구: 12 }), 바위재질(), 50),
+  바위0: 무리만들기(바위모양(3), 바위재질(), 90),
+  바위1: 무리만들기(바위모양(11, { 울퉁: 1.1 }), 바위재질(), 90),
+  바위2: 무리만들기(바위모양(23, { 분화구: 12 }), 바위재질(), 90),
   광물: 무리만들기(바위모양(7, { 촘촘함: 2, 울퉁: 1.2, 분화구: 0 }),
     new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.12, metalness: 0.75, envMapIntensity: 2.6, emissive: 0x0d4a66, emissiveIntensity: 0.9 }), 30),
   분열: 무리만들기(금간바위[0], 바위재질(), 20),
   화염: 무리만들기(금간바위[1], 바위재질({ emissive: 0x3a0a00 }), 20),
   빛나는속: 무리만들기(new THREE.IcosahedronGeometry(0.84, 4), new THREE.MeshBasicMaterial({ fog: true }), 40),
-  잔해: 무리만들기(잔해모양(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.7, side: THREE.DoubleSide }), 40),
+  잔해: 무리만들기(잔해모양(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.7, side: THREE.DoubleSide }), 60),
   별: 무리만들기(별모양(), new THREE.MeshStandardMaterial({ color: 0xffc933, roughness: 0.25, metalness: 0.7, emissive: 0xb87400, emissiveIntensity: 0.7, envMapIntensity: 2 }), 20),
   방패: 무리만들기(new THREE.IcosahedronGeometry(1, 1), 빛재질({ wireframe: true }), 4),
   // 아래부터는 빛으로 된 것들 (뒤에 있는 것과 밝게 섞인다)
@@ -243,8 +243,7 @@ for (const 이름 of ["예고길", "고리", "잔상", "꼬리", "빛"]) 무리[
 
 const 임시행렬 = new THREE.Matrix4(), 임시자리 = new THREE.Vector3(), 임시크기 = new THREE.Vector3();
 const 임시회전 = new THREE.Quaternion(), 임시축 = new THREE.Vector3(), 임시색 = new THREE.Color();
-const 안돌림 = new THREE.Quaternion();
-const 위쪽 = new THREE.Vector3(0, 1, 0);
+const 위쪽 = new THREE.Vector3(0, 1, 0), 앞뒤축 = new THREE.Vector3(0, 0, 1);
 
 function 놓기(어디, x, y, z, 회전, sx, sy, sz, 색, 밝기 = 1) {
   if (어디.count >= 어디.최대) return;
@@ -345,12 +344,13 @@ const 포탈모델 = new THREE.Group();
 const 별층 = new THREE.Group();
 {
   const 뽑기 = 뽑기기계(99);
-  for (const [개수, 크기] of [[1500, 1.6], [260, 3.2]]) {
+  for (const [개수, 크기] of [[2800, 1.6], [480, 3.2]]) {
     const 자리 = [], 색 = [];
     for (let i = 0; i < 개수; i++) {
-      // 카메라 앞쪽 반구에 골고루 뿌린다
-      const 각 = 뽑기() * Math.PI * 2, 기울기 = 0.05 + 뽑기() * 0.95, 옆 = Math.sqrt(1 - 기울기 * 기울기);
-      자리.push(Math.cos(각) * 옆 * 1200, Math.sin(각) * 옆 * 1200, -기울기 * 1200);
+      // 어느 쪽을 봐도 보이게 사방에 뿌린다. 40%는 은하수처럼 띠 모양으로 모은다
+      const 각 = 뽑기() * Math.PI * 2;
+      const 높낮이 = (뽑기() * 2 - 1) * (뽑기() < 0.4 ? 0.16 : 1), 옆 = Math.sqrt(1 - 높낮이 * 높낮이);
+      자리.push(Math.cos(각) * 옆 * 1200, 높낮이 * 1200, Math.sin(각) * 옆 * 1200);
       const 밝기 = 0.35 + 뽑기() * 0.65, 따뜻함 = 뽑기();
       색.push(밝기 * (0.75 + 따뜻함 * 0.25), 밝기 * 0.88, 밝기 * (1 - 따뜻함 * 0.3));
     }
@@ -363,6 +363,7 @@ const 별층 = new THREE.Group();
     })));
   }
   별층.children.forEach((p) => { p.renderOrder = -10; p.frustumCulled = false; });
+  별층.rotation.set(0.35, 0, 0.5);
   세상.add(별층);
 }
 
@@ -410,7 +411,8 @@ function 행성만들기({ 색들, 대기, 반지름, 자리, 씨앗, 줄무늬,
     고리.rotation.set(1.25, 0.35, 0);
     묶음.add(고리);
   }
-  묶음.제자리 = new THREE.Vector3(...자리);
+  묶음.주인자리 = new THREE.Vector3(...자리);
+  묶음.제자리 = new THREE.Vector3();
   묶음.공 = 공;
   묶음.visible = false;
   묶음.traverse((o) => { o.renderOrder = -8; });
@@ -418,7 +420,7 @@ function 행성만들기({ 색들, 대기, 반지름, 자리, 씨앗, 줄무늬,
   return 묶음;
 }
 
-// 3) 성운: 구름 그림을 붙인 커다란 판들이 천천히 다가온다
+// 3) 성운: 구름 그림을 붙인 커다란 판들이 사방에 떠 있다
 const 구름그림 = [1, 2].map((씨앗) => 그림만들기(192, 192, (g) => {
   const 판 = g.createImageData(192, 192);
   for (let i = 0; i < 192 * 192; i++) {
@@ -430,38 +432,43 @@ const 구름그림 = [1, 2].map((씨앗) => 그림만들기(192, 192, (g) => {
   }
   g.putImageData(판, 0, 0);
 }));
-const 성운들 = Array.from({ length: 9 }, (_, i) => {
+const 성운들 = Array.from({ length: 22 }, (_, i) => {
+  const 뽑기 = 뽑기기계(700 + i * 37);
+  뽑기();
   const 판 = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), 빛재질({ map: 구름그림[i % 2] }));
-  const 각 = i * 2.4;
-  판.제자리 = new THREE.Vector3(Math.cos(각) * (150 + i * 45), Math.sin(각) * (70 + i * 22), -480 - i * 45);
-  판.rotation.z = i * 1.3;
-  판.scale.setScalar(520 + (i % 3) * 140);
+  // 어느 쪽을 봐도 비지 않게 공 모양으로 골고루 둔다
+  const 높낮이 = 1 - ((i + 0.5) / 22) * 2, 옆 = Math.sqrt(1 - 높낮이 * 높낮이), 각 = i * 2.4;
+  판.제자리 = new THREE.Vector3(Math.cos(각) * 옆, 높낮이, Math.sin(각) * 옆).multiplyScalar(560 + 뽑기() * 160);
+  판.돌림 = 뽑기() * 6;
+  판.scale.setScalar(620 + 뽑기() * 420);
   판.renderOrder = -6;
   세상.add(판);
   return 판;
 });
 
 // 4) 우주먼지: 빠르게 스쳐 지나가는 선. 위치 계산은 그래픽카드가 한다
-const 먼지길이 = 220;
+const 먼지칸 = 75; // 카메라 둘레 상자. 벗어난 먼지는 반대쪽에서 다시 나타난다
 const 먼지재질 = new THREE.ShaderMaterial({
-  uniforms: { uMove: { value: 0 }, uLen: { value: 1 }, uColor: { value: 색깔("#9fb8ff") } },
-  vertexShader: `attribute float aEnd; uniform float uMove, uLen; varying float vFade;
+  uniforms: {
+    uCam: { value: new THREE.Vector3() }, uStreak: { value: new THREE.Vector3() },
+    uGain: { value: 1 }, uColor: { value: 색깔("#9fb8ff") },
+  },
+  vertexShader: `attribute float aEnd; uniform vec3 uCam, uStreak; varying float vFade;
     void main() {
-      vec3 p = position;
-      p.z = mod(p.z + uMove, ${먼지길이}.0) - ${먼지길이 - 12}.0;
-      vFade = smoothstep(-${먼지길이 - 20}.0, -60.0, p.z) * (1.0 - aEnd);
-      p.z -= aEnd * uLen;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      vec3 p = mod(position - uCam + ${먼지칸}.0, ${먼지칸 * 2}.0) - ${먼지칸}.0;
+      float d = length(p);
+      vFade = smoothstep(${먼지칸}.0, 40.0, d) * smoothstep(4.0, 9.0, d) * (1.0 - aEnd);
+      p += uStreak * aEnd;
+      gl_Position = projectionMatrix * viewMatrix * vec4(p + cameraPosition, 1.0);
     }`,
-  fragmentShader: `uniform vec3 uColor; varying float vFade;
-    void main() { gl_FragColor = vec4(uColor * vFade * 0.75, 1.0); }`,
+  fragmentShader: `uniform vec3 uColor; uniform float uGain; varying float vFade;
+    void main() { gl_FragColor = vec4(uColor * vFade * uGain, 1.0); }`,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
 });
 {
   const 뽑기 = 뽑기기계(5), 자리 = [], 끝 = [];
-  for (let i = 0; i < 420; i++) {
-    const 각 = 뽑기() * Math.PI * 2, 거리 = 3 + 뽑기() * 42;
-    const x = Math.cos(각) * 거리, y = Math.sin(각) * 거리, z = 뽑기() * 먼지길이;
+  for (let i = 0; i < 1100; i++) {
+    const x = 뽑기() * 먼지칸 * 2, y = 뽑기() * 먼지칸 * 2, z = 뽑기() * 먼지칸 * 2;
     자리.push(x, y, z, x, y, z);
     끝.push(0, 1);
   }
@@ -486,44 +493,35 @@ const 가림바탕 = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
 
 // 스테이지마다 다른 분위기
 const 분위기들 = [
-  { 바탕: "#03050f", 안개: "#050818", 성운색: ["#16306e", "#1c1f5c"], 성운밝기: 0.35, 해: "#ffffff", 먼지: "#8fb0ff", 장식: { 바위: 5 },
+  { 바탕: "#03050f", 안개: "#050818", 성운색: ["#1f4a9c", "#3a2f8c"], 성운밝기: 0.9, 해: "#ffffff", 먼지: "#8fb0ff",
     행성: 행성만들기({ 색들: ["#0b2a5e", "#1c5d9c", "#3f9cc4", "#d8ecf2"], 대기: "#4a9dff", 반지름: 95, 자리: [250, 110, -800], 씨앗: 3 }) },
-  { 바탕: "#0a0418", 안개: "#1a0b33", 성운색: ["#a02c8f", "#2a6fb0", "#6a2cc0"], 성운밝기: 0.6, 해: "#ffe6ff", 먼지: "#e0a0ff", 장식: { 바위: 5 },
+  { 바탕: "#0a0418", 안개: "#1a0b33", 성운색: ["#a02c8f", "#2a6fb0", "#6a2cc0"], 성운밝기: 0.75, 해: "#ffe6ff", 먼지: "#e0a0ff",
     행성: 행성만들기({ 색들: ["#5a2450", "#c0637e", "#f0b08a", "#8a3a78"], 대기: "#ff7ad0", 반지름: 85, 자리: [-240, 120, -800], 씨앗: 8, 줄무늬: 4, 고리색: "240, 190, 220" }) },
-  { 바탕: "#090705", 안개: "#15100b", 성운색: ["#4a3018", "#3a2a20"], 성운밝기: 0.4, 해: "#ffe9c8", 먼지: "#d8b890", 장식: { 바위: 34 },
+  { 바탕: "#090705", 안개: "#15100b", 성운색: ["#6a4524", "#54402e"], 성운밝기: 0.85, 해: "#ffe9c8", 먼지: "#d8b890",
     행성: 행성만들기({ 색들: ["#3a2a20", "#7d5a40", "#a88a68", "#54402f"], 대기: "#c08a50", 반지름: 120, 자리: [280, -60, -850], 씨앗: 14 }) },
-  { 바탕: "#170503", 안개: "#2a0a04", 성운색: ["#b03a10", "#7a1a10"], 성운밝기: 0.55, 해: "#ffc080", 먼지: "#ffa860", 장식: { 바위: 7 },
+  { 바탕: "#170503", 안개: "#2a0a04", 성운색: ["#b03a10", "#7a1a10"], 성운밝기: 0.7, 해: "#ffc080", 먼지: "#ffa860",
     행성: 행성만들기({ 색들: ["#a82800", "#ff6a10", "#ffb030", "#fff0a0"], 대기: "#ff7a20", 반지름: 150, 자리: [-230, 150, -850], 씨앗: 21, 스스로빛: true }) },
-  { 바탕: "#020a08", 안개: "#06150f", 성운색: ["#0f5040", "#14404a"], 성운밝기: 0.5, 해: "#cffff0", 먼지: "#90e0c0", 장식: { 바위: 3, 잔해: 13 },
+  { 바탕: "#020a08", 안개: "#06150f", 성운색: ["#0f5040", "#14404a"], 성운밝기: 0.85, 해: "#cffff0", 먼지: "#90e0c0",
     행성: 행성만들기({ 색들: ["#101c1a", "#26443c", "#4a6a5a", "#182a28"], 대기: "#3ad0a0", 반지름: 105, 자리: [260, 130, -820], 씨앗: 30 }) },
 ];
 let 분위기 = 분위기들[0];
-let 장식들 = []; // 옆으로 스쳐 가는 바위와 잔해. 부딪히지 않는 배경이다
+let 보이는행성들 = [];
 
 function 분위기바꾸기(스테이지) {
   분위기 = 분위기들[스테이지 - 1];
-  for (const 다른 of 분위기들) 다른.행성.visible = 다른 === 분위기;
+  // 앞쪽에는 그 스테이지의 행성, 뒤쪽 멀리에는 다른 스테이지의 행성이 작게 보인다
+  const 먼행성 = 분위기들[(스테이지 + 1) % 분위기들.length].행성;
+  분위기.행성.제자리.copy(분위기.행성.주인자리);
+  분위기.행성.scale.setScalar(1);
+  먼행성.제자리.set(-520, -130, 640);
+  먼행성.scale.setScalar(0.45);
+  보이는행성들 = [분위기.행성, 먼행성];
+  for (const { 행성 } of 분위기들) 행성.visible = 보이는행성들.includes(행성);
   세상.background.set(분위기.바탕);
   햇빛.color.set(분위기.해);
   먼지재질.uniforms.uColor.value.set(분위기.먼지);
   성운들.forEach((판, i) => {
     판.material.color.set(분위기.성운색[i % 분위기.성운색.length]).multiplyScalar(분위기.성운밝기);
-  });
-  장식들 = [];
-  for (const [종류, 개수] of Object.entries(분위기.장식)) {
-    for (let i = 0; i < 개수; i++) 장식들.push(장식정하기({ 종류 }, -Math.random() * 시야거리));
-  }
-}
-function 장식정하기(d, z) {
-  // 우주선이 다니는 길 바깥에만 놓는다
-  const 각 = Math.random() * Math.PI * 2;
-  const 크기 = d.종류 === "잔해" ? 5 + Math.random() * 9 : 1.5 + Math.random() * 5;
-  const 거리 = 22 + 크기 * 1.5 + Math.random() * 45;
-  return Object.assign(d, {
-    x: Math.cos(각) * 거리 * 1.2, y: Math.sin(각) * 거리, z, 크기,
-    축: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize(),
-    각도: Math.random() * 6, 회전: (Math.random() - 0.5) * 0.8, 모델: Math.floor(Math.random() * 3),
-    색: 색깔("#8d7868").multiplyScalar(0.5 + Math.random() * 0.5),
   });
 }
 
@@ -534,7 +532,17 @@ const 색 = {
   화염바위: 색깔("#4a2a22"), 분열바위: 색깔("#9a6a58"), 엔진: 색깔("#4aa8ff"),
 };
 
+// 우주선과의 거리가 목표거리에 가까워질수록 0에서 1로 커진다
+function 가까움(m, 목표거리, 폭) {
+  const 거리 = Math.hypot(m.x - 그릴우주선.x, m.y - 그릴우주선.y, m.z - 그릴우주선.z);
+  return Math.max(0, Math.min(1, 1 - (거리 - 목표거리) / 폭));
+}
+let 그릴우주선 = { x: 0, y: 0, z: 0 };
+
 const 물건화가 = {
+  큰바위(m, 회전) { 놓기(무리["바위" + m.모델], m.x, m.y, m.z, 회전, m.r * m.sx, m.r * m.sy, m.r * m.sz, m.색, 0.75); },
+  큰잔해(m, 회전) { 놓기(무리.잔해, m.x, m.y, m.z, 회전, m.r, m.r, m.r, 색.흰, 0.55); },
+
   일반(m, 회전) { 놓기(무리["바위" + m.모델], m.x, m.y, m.z, 회전, m.r * m.sx, m.r * m.sy, m.r * m.sz, m.색); },
 
   광물(m, 회전) {
@@ -543,13 +551,13 @@ const 물건화가 = {
       const 반짝 = Math.sin(m.나이 * 6 + i * 2.1);
       if (반짝 < 0.3) continue;
       임시축.set(Math.sin(i * 2.4), Math.cos(i * 1.7), Math.sin(i + 1)).normalize().applyQuaternion(회전);
-      빛놓기(m.x + 임시축.x * m.r, m.y + 임시축.y * m.r, m.z + Math.abs(임시축.z) * m.r + 0.3, m.r * 0.6 * 반짝, 색.별똥, 1.5);
+      빛놓기(m.x + 임시축.x * m.r, m.y + 임시축.y * m.r, m.z + 임시축.z * m.r, m.r * 0.6 * 반짝, 색.별똥, 1.5);
     }
   },
 
   분열(m, 회전) {
     // 갈라지기 직전에는 속이 밝게 빛난다
-    const 달아오름 = Math.max(0, 1 - (m.분열z - m.z) / 60);
+    const 달아오름 = 가까움(m, m.분열거리, 60);
     놓기(무리.분열, m.x, m.y, m.z, 회전, m.r, m.r, m.r, 색.분열바위);
     놓기(무리.빛나는속, m.x, m.y, m.z, 회전, m.r, m.r, m.r, 색.불, 0.9 + 달아오름 * 2.5);
     빛놓기(m.x, m.y, m.z, m.r * (1.6 + 달아오름), 색.불, 0.25 + 달아오름 * 0.6);
@@ -567,15 +575,15 @@ const 물건화가 = {
   잔상(m) {
     if (m.예고 <= 0) return; // 몸은 보이지 않는다
     const 깜빡 = 0.5 + 0.5 * Math.sin(m.나이 * 16);
-    const 길이 = 시야거리 + 10;
+    const 길이 = 시야거리 + 60;
     임시축.set(m.vx, m.vy, m.vz).normalize();
     임시회전.setFromUnitVectors(위쪽, 임시축);
-    const t = 길이 / 2 / 임시축.z;
-    놓기(무리.예고길, m.x + 임시축.x * t, m.y + 임시축.y * t, m.z + 길이 / 2, 임시회전, m.r, 길이 / 임시축.z, m.r, 색.경고, 0.14 + 0.16 * 깜빡);
-    놓기(무리.예고길, m.x + 임시축.x * t, m.y + 임시축.y * t, m.z + 길이 / 2, 임시회전, 0.12, 길이 / 임시축.z, 0.12, 색.경고, 0.9);
-    // 우주선이 있는 깊이에 지나갈 자리를 고리로 표시한다
-    const 도착 = -m.z / m.vz;
-    놓기(무리.고리, m.x + m.vx * 도착, m.y + m.vy * 도착, 0, 안돌림, m.r + 0.6, m.r + 0.6, 1, 색.경고, 1.2);
+    const x = m.x + 임시축.x * 길이 / 2, y = m.y + 임시축.y * 길이 / 2, z = m.z + 임시축.z * 길이 / 2;
+    놓기(무리.예고길, x, y, z, 임시회전, m.r, 길이, m.r, 색.경고, 0.14 + 0.16 * 깜빡);
+    놓기(무리.예고길, x, y, z, 임시회전, 0.12, 길이, 0.12, 색.경고, 0.9);
+    // 우주선과 만날 것 같은 자리를 고리로 표시한다
+    임시회전.setFromUnitVectors(앞뒤축, 임시축);
+    놓기(무리.고리, m.표적.x, m.표적.y, m.표적.z, 임시회전, m.r + 1, m.r + 1, 1, 색.경고, 1.2);
   },
 
   화염(m, 회전) {
@@ -608,78 +616,119 @@ const 물건화가 = {
   포탈(m) {
     포탈모델.visible = true;
     포탈모델.position.set(m.x, m.y, m.z);
+    포탈모델.quaternion.copy(m.향함);
+    포탈모델.scale.setScalar(m.r / 4);
     포탈모델.children.forEach((c, i) => { c.rotation.z = m.나이 * (i % 2 ? -1 : 1) * (1.5 + i * 0.5); });
-    빛놓기(m.x, m.y, m.z, 8, 색.보라, 0.6);
+    빛놓기(m.x, m.y, m.z, m.r * 2.4, 색.보라, 0.6);
   },
 };
 
 // ---------- 한 장면 그리기 ----------
-let 먼지이동 = 0;
 let 보이는시간 = 0;
-let 속도감 = 0; // 포탈을 지날 때 1에 가까워진다
+let 속도감 = 0;      // 포탈을 지날 때 1에 가까워진다
+let 가속감 = 0;      // 부스트를 쓸 때 1에 가까워진다
+const 온거리 = new THREE.Vector3();     // 원점을 옮기기 전까지 날아온 거리
+const 카메라방향 = new THREE.Quaternion();
+const 느린속도 = new THREE.Vector3();   // 우주선 속도를 늦게 따라가는 값
+const 기체각 = new THREE.Euler(0, 0, 0, "YXZ"), 보는방향 = new THREE.Quaternion(), 기체회전값 = new THREE.Quaternion();
+const 자리계산 = new THREE.Vector3(), 여행 = new THREE.Vector3();
 
-// 장면 = { 우주선, 물건들, 잔상들, 조각들, 상태, 무적시간, 방패있음, 흔들림, 성운농도, 전진속도 }
-function 장면그리기(장면, dt) {
+// 보는 방향에 기울기를 더한 기체의 회전
+function 기체회전구하기(s, 결과) {
+  보는방향.setFromEuler(기체각.set(s.고도, s.방위, 0, "YXZ"));
+  결과.setFromEuler(기체각.set(s.들림, s.틀기, s.기울기, "YXZ"));
+  return 결과.premultiply(보는방향);
+}
+
+function 카메라따라가기(장면, dt) {
   const { 우주선 } = 장면;
-  보이는시간 += dt;
-  for (const m of 모든무리) m.count = 0;
-  포탈모델.visible = false;
+  const 비율 = (우주선.빠르기 - 설정.우주선속도) / Math.max(1, 설정.부스트속도 - 설정.우주선속도);
+  가속감 += (Math.max(0, Math.min(1, 비율)) - 가속감) * (1 - Math.exp(-6 * dt));
+  속도감 += ((장면.상태 === "이동중" ? 1 : 0) - 속도감) * (1 - Math.exp(-5 * dt));
 
-  const 워프 = 장면.상태 === "이동중";
-  속도감 += ((워프 ? 1 : 0) - 속도감) * (1 - Math.exp(-5 * dt));
-  const 전진 = 장면.전진속도 * (1 + 속도감 * 5);
+  // 방향: 우주선이 먼저 돌고 카메라가 조금 늦게 따라 돈다
+  보는방향.setFromEuler(기체각.set(우주선.고도, 우주선.방위, 0, "YXZ"));
+  카메라방향.slerp(보는방향, dt > 0 ? 1 - Math.exp(-5 * dt) : 1);
+  // 위치: 속도가 바뀌는 순간 카메라가 살짝 뒤처졌다가 따라붙는다
+  자리계산.set(우주선.vx, 우주선.vy, 우주선.vz);
+  느린속도.lerp(자리계산, dt > 0 ? 1 - Math.exp(-3.5 * dt) : 1);
+  자리계산.sub(느린속도).multiplyScalar(0.11);
+  카메라.position.set(0, 2.9, 11.5 + 속도감 * 2).applyQuaternion(카메라방향);
+  카메라.position.x += 우주선.x - 자리계산.x;
+  카메라.position.y += 우주선.y - 자리계산.y;
+  카메라.position.z += 우주선.z - 자리계산.z;
 
-  // 카메라가 우주선을 부드럽게 따라간다
-  const 따라가기 = 1 - Math.exp(-5.5 * dt);
-  카메라.position.x += (우주선.x * 0.78 - 카메라.position.x) * 따라가기;
-  카메라.position.y += (우주선.y * 0.78 + 2.8 - 카메라.position.y) * 따라가기;
-  카메라.position.z = 11.5;
-  const 흔들 = 장면.흔들림 * 1.6;
-  카메라.rotation.set(
-    -0.07 + (우주선.y * 0.78 + 2.8 - 카메라.position.y) * 0.02 + (Math.random() - 0.5) * 흔들 * 0.05,
-    -(우주선.x * 0.78 - 카메라.position.x) * 0.025 + (Math.random() - 0.5) * 흔들 * 0.05,
-    우주선.기울기 * 0.1);
+  const 흔들 = 장면.흔들림 * 0.09 + 가속감 * 0.0025;
+  임시회전.setFromEuler(기체각.set(-0.07 + (Math.random() - 0.5) * 흔들, (Math.random() - 0.5) * 흔들, 우주선.기울기 * 0.22, "YXZ"));
+  카메라.quaternion.copy(카메라방향).multiply(임시회전);
+
+  // 가속하면 시야가 넓어져서 빨라진 느낌이 난다
   const 기본시야 = 카메라.aspect < 1 ? 80 : 62; // 세로 화면은 더 넓게 본다
-  const 시야 = 기본시야 + 속도감 * 30;
+  const 시야 = Math.min(118, 기본시야 + 가속감 * 17 + 속도감 * 30);
   if (Math.abs(시야 - 카메라.fov) > 0.01) {
     카메라.fov = 시야;
     카메라.updateProjectionMatrix();
   }
   카메라.updateMatrixWorld();
+}
 
-  // 배경: 먼 층일수록 적게 밀린다 (패럴랙스)
-  const cx = 카메라.position.x, cy = 카메라.position.y;
-  별층.position.set(cx - cx * 2, cy - cy * 2, 0);
-  const 행성 = 분위기.행성;
-  // 세로 화면에서도 행성이 보이게 안쪽으로 당긴다
-  const 당김 = Math.min(1, 0.35 + 카메라.aspect * 0.45);
-  행성.position.set(행성.제자리.x * 당김 + cx - cx * 5, 행성.제자리.y + cy - cy * 5, 행성.제자리.z);
-  행성.공.rotation.y += dt * 0.02;
+function 배경따라가기(장면, dt) {
+  const { 우주선 } = 장면;
+  const cam = 카메라.position;
+  여행.copy(온거리).add(cam);
+  // 별은 끝없이 멀어서 늘 제자리, 행성은 아주 조금, 성운은 조금 더 움직인다 (패럴랙스)
+  별층.position.copy(cam);
+  const 밀림 = (값, 비율, 최대) => -최대 * Math.tanh((값 * 비율) / 최대);
+  for (const 행성 of 보이는행성들) {
+    행성.position.set(밀림(여행.x, 0.035, 170), 밀림(여행.y, 0.035, 170), 밀림(여행.z, 0.035, 170)).add(행성.제자리).add(cam);
+    행성.공.rotation.y += dt * 0.02;
+  }
   for (const 판 of 성운들) {
-    판.제자리.z += dt * 전진 * 0.12;
-    if (판.제자리.z > -330) 판.제자리.z -= 500;
-    const 등장 = Math.min(1, (-330 - 판.제자리.z) / 80, (판.제자리.z + 840) / 100);
-    판.position.set(판.제자리.x + cx - cx * 10, 판.제자리.y + cy - cy * 10, 판.제자리.z);
-    판.rotation.z += dt * 0.008;
-    판.material.opacity = Math.max(0, 등장);
+    판.position.set(밀림(여행.x, 0.1, 260), 밀림(여행.y, 0.1, 260), 밀림(여행.z, 0.1, 260)).add(판.제자리).add(cam);
+    판.quaternion.copy(카메라방향).multiply(임시회전.setFromAxisAngle(앞뒤축, 판.돌림));
   }
-  먼지이동 = (먼지이동 + dt * 전진 * 1.1) % 먼지길이;
-  먼지재질.uniforms.uMove.value = 먼지이동;
-  먼지재질.uniforms.uLen.value = 1.5 + 전진 * 0.035;
+  // 우주먼지는 우주선 속도만큼 길게 늘어난다
+  const u = 먼지재질.uniforms, 칸 = 먼지칸 * 2;
+  u.uCam.value.set(여행.x % 칸, 여행.y % 칸, 여행.z % 칸);
+  u.uStreak.value.set(우주선.vx, 우주선.vy, 우주선.vz).multiplyScalar(0.045 + 가속감 * 0.05 + 속도감 * 0.35);
+  u.uGain.value = 0.6 + 가속감 * 0.5 + 속도감;
 
-  // 길 바깥을 스쳐 가는 바위들
-  for (const d of 장식들) {
-    d.z += dt * 전진 * 0.9;
-    d.각도 += d.회전 * dt;
-    if (d.z > 30) 장식정하기(d, -시야거리);
-    임시회전.setFromAxisAngle(d.축, d.각도);
-    놓기(d.종류 === "잔해" ? 무리.잔해 : 무리["바위" + d.모델], d.x, d.y, d.z, 임시회전, d.크기, d.크기, d.크기, d.색);
-  }
+  햇빛.position.set(6, 9, 8).applyQuaternion(카메라방향);
+  뒷빛.position.set(-8, 3, -10).applyQuaternion(카메라방향);
+}
+
+// 포탈이 화면 밖에 있으면 가장자리에 화살표로 알려 준다
+const 화살표 = document.getElementById("arrow");
+function 포탈화살표(포탈) {
+  if (!포탈) { 화살표.hidden = true; return; }
+  자리계산.set(포탈.x, 포탈.y, 포탈.z).applyMatrix4(카메라.matrixWorldInverse);
+  const 뒤 = 자리계산.z > 0;
+  let x = 자리계산.x, y = 자리계산.y;
+  const 세로 = Math.abs(자리계산.z) * Math.tan((카메라.fov * Math.PI) / 360);
+  const 안에있음 = !뒤 && Math.abs(x) < 세로 * 카메라.aspect * 0.92 && Math.abs(y) < 세로 * 0.9;
+  화살표.hidden = 안에있음;
+  if (안에있음) return;
+  const 길이 = Math.hypot(x, y) || 1;
+  x /= 길이; y /= 길이;
+  화살표.style.left = 50 + x * 40 + "%";
+  화살표.style.top = 50 - y * 34 + "%";
+  화살표.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(-y, x)}rad)`;
+}
+
+// 장면 = { 우주선, 물건들, 잔상들, 조각들, 상태, 무적시간, 방패있음, 흔들림, 성운농도 }
+function 장면그리기(장면, dt) {
+  const { 우주선 } = 장면;
+  그릴우주선 = 우주선;
+  보이는시간 += dt;
+  for (const m of 모든무리) m.count = 0;
+  포탈모델.visible = false;
+  카메라따라가기(장면, dt);
+  배경따라가기(장면, dt);
 
   // 안개: 먼 운석은 흐리게. 성운이 오면 훨씬 가까이까지 가려진다
   const 짙음 = 장면.성운농도;
   세상.fog.color.set(분위기.안개).lerp(임시색.set("#2b1348"), 짙음);
-  세상.fog.near = 90 - 짙음 * 55;
+  세상.fog.near = 100 - 짙음 * 65;
   세상.fog.far = 시야거리 - 짙음 * 165;
   가림막.visible = 가림바탕.visible = 짙음 > 0.01;
   if (가림막.visible) {
@@ -697,7 +746,8 @@ function 장면그리기(장면, dt) {
     for (let i = 0; i < 14; i++) {
       const z = -((i * 9.3 - 보이는시간 * 45) % 90 + 90) % 90;
       const 각 = i * 2.4;
-      빛놓기(Math.cos(각) * 20, Math.sin(각) * 15, z, 13, 색.보라, 짙음 * 0.13 * Math.min(1, (z + 90) / 30));
+      자리계산.set(Math.cos(각) * 20, Math.sin(각) * 15, z).applyMatrix4(카메라.matrixWorld);
+      빛놓기(자리계산.x, 자리계산.y, 자리계산.z, 13, 색.보라, 짙음 * 0.13 * Math.min(1, (z + 90) / 30));
     }
   }
 
@@ -709,32 +759,35 @@ function 장면그리기(장면, dt) {
   }
   for (const g of 장면.잔상들) {
     물건회전.setFromAxisAngle(g.축, g.각도);
-    놓기(무리.잔상, g.x, g.y, g.z, 물건회전, g.r, g.r, g.r, 색.잔상, (g.수명 / g.처음수명) * 0.8);
+    놓기(무리.잔상, g.x, g.y, g.z, 물건회전, g.r, g.r, g.r, 색.잔상, (g.수명 / g.처음수명) * 0.2);
   }
   for (const p of 장면.조각들) 빛놓기(p.x, p.y, p.z, p.크기, p.색, Math.min(1, p.수명 * 2) * 1.5);
 
   // 우주선
-  우주선모델.position.set(우주선.x, 우주선.y, 0);
-  우주선모델.rotation.set(우주선.들림, 우주선.틀기, 우주선.기울기);
+  우주선모델.position.set(우주선.x, 우주선.y, 우주선.z);
+  우주선모델.quaternion.copy(기체회전구하기(우주선, 기체회전값));
   // 부딪힌 뒤 무적일 때는 깜빡인다
   우주선모델.visible = 장면.상태 !== "끝" && Math.floor(장면.무적시간 * 10) % 2 === 0;
   우주선방패.visible = 장면.방패있음;
   if (우주선모델.visible) {
     우주선모델.updateMatrixWorld();
     for (const [x, y, z] of 분사구) {
-      임시축.set(x, y, z).applyMatrix4(우주선모델.matrixWorld);
-      const 떨림 = 0.85 + Math.random() * 0.3;
-      const ex = 임시축.x, ey = 임시축.y, ez = 임시축.z;
-      for (let i = 0; i < 5; i++) {
-        빛놓기(ex, ey, ez + i * 0.3 * 떨림 * (1 + 속도감 * 2), (0.42 - i * 0.065) * 떨림, i ? 색.엔진 : 색.흰, 1.1 - i * 0.16);
+      // 부스트를 쓰면 불꽃이 길고 밝아진다
+      const 떨림 = 0.85 + Math.random() * 0.3, 힘 = 1 + 가속감 * 1.6 + 속도감 * 2;
+      for (let i = 0; i < 11; i++) {
+        임시축.set(x, y, z + i * 0.16 * 떨림 * 힘).applyMatrix4(우주선모델.matrixWorld);
+        빛놓기(임시축.x, 임시축.y, 임시축.z, (0.42 - i * 0.03) * 떨림 * (1 + 가속감 * 0.3), i ? 색.엔진 : 색.흰, i ? 0.6 - i * 0.05 : 1.1);
       }
     }
-    // 앞쪽 조준 표시: 어느 길로 가고 있는지 알기 쉽게
+    // 조준 표시: 관성까지 더해 지금 실제로 나아가는 길을 보여 준다
     if (장면.상태 === "게임중") {
-      놓기(무리.고리, 우주선.x, 우주선.y, -22, 안돌림, 1.1, 1.1, 1, 색.하늘, 0.3);
-      놓기(무리.고리, 우주선.x, 우주선.y, -48, 안돌림, 1.1, 1.1, 1, 색.하늘, 0.2);
+      임시축.set(우주선.vx, 우주선.vy, 우주선.vz).normalize();
+      const { x, y, z } = 임시축;
+      놓기(무리.고리, 우주선.x + x * 26, 우주선.y + y * 26, 우주선.z + z * 26, 카메라.quaternion, 1.2, 1.2, 1, 색.하늘, 0.35);
+      놓기(무리.고리, 우주선.x + x * 60, 우주선.y + y * 60, 우주선.z + z * 60, 카메라.quaternion, 1.3, 1.3, 1, 색.하늘, 0.25);
     }
   }
+  포탈화살표(장면.상태 === "게임중" && 장면.물건들.find((m) => m.종류 === "포탈"));
 
   for (const m of 모든무리) {
     m.visible = m.count > 0;

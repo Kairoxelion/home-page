@@ -72,6 +72,35 @@ body {
 #banner b { font-size: 34px; color: #ffd84d; }
 #banner small { display: block; font-size: 15px; color: #dfe5ff; }
 
+#arrow {
+  position: absolute;
+  font-size: 44px;
+  line-height: 1;
+  color: #c58bff;
+  text-shadow: 0 0 14px #a050ff;
+  pointer-events: none;
+}
+#arrow[hidden] { display: none; }
+
+/* 부스트 버튼은 손가락으로 만지는 기기에서만 보인다 */
+#boost {
+  display: none;
+  position: absolute;
+  right: 22px;
+  bottom: 40px;
+  width: 92px;
+  height: 92px;
+  border: 2px solid rgba(127, 212, 255, 0.8);
+  border-radius: 50%;
+  background: rgba(40, 110, 200, 0.35);
+  color: #fff;
+  font: inherit;
+  font-weight: bold;
+  touch-action: none;
+}
+#boost:active { background: rgba(80, 170, 255, 0.65); }
+@media (pointer: coarse) { #boost { display: block; } }
+
 #sound {
   position: absolute;
   right: 8px;
