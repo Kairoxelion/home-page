@@ -43,10 +43,43 @@ body {
 #hud b { color: #ffd84d; }
 #lives { min-width: 66px; text-align: right; }
 
+#gauge {
+  position: absolute;
+  top: 40px;
+  left: 14px;
+  right: 14px;
+  height: 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.15);
+  pointer-events: none;
+}
+#progress {
+  width: 0;
+  height: 100%;
+  border-radius: 5px;
+  background: #b57bff;
+  transition: width 0.3s;
+}
+
+#banner {
+  position: absolute;
+  inset: 26% 0 auto 0;
+  text-align: center;
+  font-size: 20px;
+  line-height: 1.5;
+  text-shadow: 0 2px 8px #000;
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+#banner.show { opacity: 1; }
+#banner b { font-size: 34px; color: #ffd84d; }
+#banner small { display: block; font-size: 15px; color: #dfe5ff; }
+
 #sound {
   position: absolute;
   right: 8px;
-  top: 42px;
+  top: 50px;
   z-index: 2;
   width: 44px;
   height: 44px;

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>별똥별 피하기</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text></svg>">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <main id="game">
@@ -15,21 +15,26 @@
     <!-- 위쪽 점수판 -->
     <div id="hud">
       <span>점수 <b id="score">0</b></span>
-      <span id="level">1단계</span>
+      <span id="level">1. 평범한 우주</span>
       <span id="lives" aria-label="남은 목숨"></span>
     </div>
+
+    <!-- 포탈이 열릴 때까지 얼마나 남았는지 -->
+    <div id="gauge"><div id="progress"></div></div>
+    <!-- 스테이지 이름처럼 잠깐 나오는 글씨 -->
+    <div id="banner" aria-live="polite"></div>
 
     <button id="sound" type="button" aria-label="소리 켜기 또는 끄기">🔊</button>
 
     <!-- 시작 화면과 게임 오버 화면 -->
     <div id="panel">
       <h1 id="title">별똥별 피하기</h1>
-      <p id="message">운석을 피하고 별을 모으세요!<br>파란 방패는 한 번 막아 줍니다.</p>
+      <p id="message">운석을 피하고 별을 모으세요!<br>점수를 채우면 보라색 포탈이 열려요.<br>다섯 스테이지의 끝까지 가 보세요.</p>
       <p id="best"></p>
       <button id="start" type="button">시작하기</button>
       <p class="help">컴퓨터: ← → 키 또는 마우스<br>휴대폰: 화면을 누른 채 좌우로 움직이기</p>
     </div>
   </main>
-  <script src="game.js"></script>
+  <script src="game.js?v=2"></script>
 </body>
 </html>
