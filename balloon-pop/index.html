@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- 안전장치: 이 페이지가 인터넷으로 무언가를 보내는 것을 브라우저가 막는다 (connect-src 'none') -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'">
+  <title>손짓 풍선 팡팡</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎈</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 카메라 영상이 들어오는 곳. 눈에는 안 보이고, 게임이 가져다 도화지에 그린다 -->
+  <video id="video" playsinline muted></video>
+
+  <!-- 게임 그림이 그려지는 도화지 -->
+  <canvas id="canvas"></canvas>
+
+  <!-- 위쪽 점수판 -->
+  <div id="hud" hidden>
+    <span>점수 <b id="score">0</b></span>
+    <span>남은 시간 <b id="time">60</b></span>
+  </div>
+  <button id="sound" type="button" aria-label="소리 켜기 또는 끄기">🔊</button>
+
+  <!-- 시작 화면과 결과 화면 -->
+  <main id="panel">
+    <h1 id="title">손짓 풍선 팡팡</h1>
+    <p id="message" role="status"></p>
+    <p id="best"></p>
+    <button id="start" type="button">📷 카메라로 시작하기</button>
+    <button id="other" type="button">카메라 없이 해 보기</button>
+    <p id="help">
+      휴대폰을 세워 두고 한두 걸음 뒤로 가세요.<br>
+      카메라 영상은 이 기기 안에서만 쓰고, 저장하거나 보내지 않아요.
+    </p>
+  </main>
+
+  <script src="camera.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
