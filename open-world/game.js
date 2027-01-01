@@ -216,12 +216,13 @@ addEventListener("pagehide", 저장하기); document.addEventListener("visibilit
 let 시간 = 0, 전시각 = 0, 프레임들 = [], 점검 = 0, 조각점검 = 0, 준비 = false;
 function 풀값(x, z, d, k) { const c = 풀캐시 && 풀캐시.ox <= x && 풀캐시.oz <= z && 풀캐시.ox + 조각 > x && 풀캐시.oz + 조각 > z ? 풀캐시 : (풀캐시 = 조각찾기(x, z)); if (!c) { d[k] = -50; d[k + 1] = 0; return; } const q = (z - c.oz + 1) * 칸 + x - c.ox + 1; d[k] = c.높이[q]; d[k + 1] = c.덮개[q * 2] / 255; d[k + 2] = c.흙[q] / 255; if (마루.has(Math.floor(x / 3 + 0.001) + "," + Math.floor(z / 3 + 0.001))) d[k + 1] = 0; } let 풀캐시 = null;
 function 한장(t) {
-  requestAnimationFrame(한장); const 실 = (t - 전시각) / 1000; 전시각 = t; if (!준비) return; const dt = 사이(실, 0.001, 0.1); 시간 += dt;
+  requestAnimationFrame(한장); if (!놀이중 && 준비 && t - 전시각 < 120) return; // 메뉴가 열려 있을 때는 천천히 그려서 컴퓨터를 쉬게 한다
+  const 실 = (t - 전시각) / 1000; 전시각 = t; if (!준비) return; const dt = 사이(실, 0.001, 0.1); 시간 += dt;
   if (놀이중) { let 남 = dt; while (남 > 0.0001) { const s = Math.min(남, 1 / 60); 움직이기(s); 남 -= s; } 시각 = (시각 + dt * 24 / 설정.하루길이) % 24; 쿨 -= dt; }
   카메라맞추기(dt); 겨냥하기(); if (놀이중 && (누름 || 톡) && 쿨 <= 0) { 도구쓰기((누름 || 톡) === 2); 톡 = 0; } 그리기(dt);
   if (t > 알림끝) $("#banner").style.opacity = 0;
   // 느리면 그리는 점의 수를 줄이고, 여유가 있으면 늘린다
-  if (실 < 0.5 && !document.hidden) 프레임들.push(실); if (프레임들.length >= 90) { const 평 = 프레임들.reduce((a, b) => a + b) / 프레임들.length; 프레임들 = []; const 전 = 배율; if (평 > 1 / 42) 배율 = Math.max(0.55, 배율 - 0.12); else if (평 < 1 / 57 && 배율 < 1 && 빠름++ > 4) { 배율 = Math.min(1, 배율 + 0.06); 빠름 = 0; } if (전 !== 배율) 크기맞추기(); $("#fps").textContent = `1초에 ${Math.round(1 / 평)}장 · ${효과.w}×${효과.h} · ${그래픽카드.replace(/^ANGLE \((.*)\)$/, "$1").slice(0, 60)}`; window.초당 = 1 / 평; }
+  if (실 < 0.5 && !document.hidden && 놀이중) 프레임들.push(실); if (프레임들.length >= 90) { const 평 = 프레임들.reduce((a, b) => a + b) / 프레임들.length; 프레임들 = []; const 전 = 배율; if (평 > 1 / 42) 배율 = Math.max(0.55, 배율 - 0.12); else if (평 < 1 / 57 && 배율 < 1 && 빠름++ > 4) { 배율 = Math.min(1, 배율 + 0.06); 빠름 = 0; } if (전 !== 배율) 크기맞추기(); $("#fps").textContent = `1초에 ${Math.round(1 / 평)}장 · ${효과.w}×${효과.h} · ${그래픽카드.replace(/^ANGLE \((.*)\)$/, "$1").slice(0, 60)}`; window.초당 = 1 / 평; }
 }
 let 빠름 = 0;
 function 그리기(dt, 처음 = false) {
