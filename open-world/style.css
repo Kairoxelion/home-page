@@ -1,0 +1,48 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1418; color: #fff; touch-action: none; user-select: none; -webkit-user-select: none;
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; }
+#canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000a; }
+#cross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fffc; box-shadow: 0 0 3px #000; }
+#cross.on { width: 16px; height: 16px; margin: -8px; background: none; border: 2px solid #fff; }
+#top { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; gap: 16px; padding: 6px 16px; border-radius: 20px; background: #0006; white-space: nowrap; font-size: 15px; }
+#compass i { display: inline-block; font-style: normal; color: #8fe3ff; }
+#goal { position: absolute; left: calc(16px + env(safe-area-inset-left)); top: 16px; max-width: 250px; font-size: 15px; line-height: 1.5; }
+#items { position: absolute; right: calc(16px + env(safe-area-inset-right)); top: 16px; font-size: 16px; line-height: 1.6; text-align: right; }
+#hint { position: absolute; bottom: 104px; width: 100%; text-align: center; font-size: 15px; }
+#bar { position: absolute; bottom: calc(14px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: 5px; pointer-events: auto; }
+#bar button { width: 66px; height: 66px; padding: 2px; border: 2px solid #fff3; border-radius: 10px; background: #0007; color: #fff; font: inherit; font-size: 13px; line-height: 1.25; position: relative; cursor: pointer; }
+#bar button.on { border-color: #ffd76a; background: #5a4618b8; }
+#bar button.no { opacity: .55; }
+#bar small { display: block; font-size: 11px; color: #ffe6a8; }
+#bar em { position: absolute; left: 5px; top: 1px; font-size: 10px; font-style: normal; opacity: .7; }
+#banner { position: fixed; top: 24%; width: 100%; text-align: center; font-size: clamp(20px, 3vw, 34px); font-weight: 700; line-height: 1.4; text-shadow: 0 2px 12px #000c; opacity: 0; transition: opacity .6s; pointer-events: none; padding: 0 20px; }
+#panel { position: fixed; inset: 0; display: grid; place-items: center; overflow: auto; padding: 12px; background: linear-gradient(#0a1a2288, #0a1418cc); }
+#panel[hidden] { display: none; }
+#box { max-width: 620px; text-align: center; line-height: 1.6; }
+#box h1 { margin: 0; font-size: clamp(36px, 8vh, 76px); letter-spacing: .12em; text-indent: .12em; text-shadow: 0 4px 24px #000a; }
+#box p { margin: 8px 0 14px; }
+#box b { color: #ffe08a; }
+#quality { font: inherit; padding: 6px 10px; border-radius: 8px; background: #12242c; color: #fff; border: 1px solid #fff5; }
+#start { display: block; margin: 14px auto; padding: 14px 40px; border: 0; border-radius: 30px; background: #ffd76a; color: #2b2208; font: inherit; font-size: 20px; font-weight: 700; cursor: pointer; }
+#start:disabled { opacity: .7; }
+#help { font-size: 14px; opacity: .92; }
+#reset { margin-top: 12px; border: 0; background: none; color: #fffb; font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+#fps { font-size: 12px; opacity: .65; min-height: 1em; }
+.phone { display: none; }
+body.touch .phone { display: block; }
+body.touch .pc { display: none; }
+#touch button { position: fixed; width: 68px; height: 68px; border-radius: 50%; border: 2px solid #fff6; background: #0006; color: #fff; font: inherit; font-size: 13px; }
+#touch [data-k=use] { right: 92px; bottom: 96px; width: 78px; height: 78px; background: #a87a1c99; font-size: 16px; }
+#touch [data-k=jump] { right: 16px; bottom: 92px; }
+#touch [data-k=alt] { right: 24px; bottom: 170px; }
+#touch [data-k=menu] { right: 14px; top: 104px; width: 44px; height: 44px; font-size: 18px; }
+#stick { position: fixed; width: 110px; height: 110px; left: 28px; bottom: 96px; border-radius: 50%; border: 2px solid #fff5; background: #0003; pointer-events: none; }
+#stick i { position: absolute; left: 31px; top: 31px; width: 44px; height: 44px; border-radius: 50%; background: #fff7; }
+body.touch #bar { max-width: 96vw; overflow-x: auto; touch-action: pan-x; }
+body.touch #bar button { flex: 0 0 56px; height: 56px; font-size: 12px; }
+body.touch #hint { bottom: 76px; font-size: 13px; padding: 0 200px 0 160px; }
+body.touch #goal, body.touch #items { font-size: 13px; }
+@media (max-height: 460px) { #box p, #help { font-size: 13px; line-height: 1.45; } #start { margin: 8px auto; padding: 9px 32px; } }
+@media (orientation: portrait) { #top { top: 66px; } body.touch #hint { padding: 0 20px; bottom: 260px; } }

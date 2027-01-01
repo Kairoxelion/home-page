@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>바람섬: 실사풍 오픈 월드</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏞️</text></svg>">
+  <link rel="stylesheet" href="style.css?v=1">
+  <!-- 무료 3D 도구 Three.js (MIT 라이선스) -->
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js" },
+    "integrity": { "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js": "sha384-IDC7sAMAIMB/TZ6dgKKPPAKZ2bXXXP8+FBMBC8cU319eBhKITx+PaalhfDkDNH28" } }
+  </script>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <div id="hud" hidden>
+    <div id="cross"></div>
+    <div id="top"><span id="clock"></span><span id="compass"></span></div>
+    <div id="goal"></div>
+    <div id="items"></div>
+    <div id="hint"></div>
+    <div id="bar"></div>
+  </div>
+  <div id="banner" aria-live="polite"></div>
+
+  <div id="touch" hidden>
+    <div id="stick"><i></i></div>
+    <button data-k="menu" type="button" aria-label="메뉴">☰</button>
+    <button data-k="use" type="button">사용</button>
+    <button data-k="alt" type="button">쌓기<br>돌리기</button>
+    <button data-k="jump" type="button">점프</button>
+  </div>
+
+  <div id="panel">
+    <div id="box">
+      <h1>바람섬</h1>
+      <p id="message">산과 숲, 호수가 있는 섬을 마음껏 돌아다니세요.<br>땅을 파고, 나무와 돌을 모아 집을 짓고, 숨은 <b>빛돌</b>을 찾아보세요.</p>
+      <label>그래픽 <select id="quality"><option>낮음</option><option>보통</option><option>높음</option><option>최고</option></select></label>
+      <button id="start" type="button" disabled>섬을 만드는 중...</button>
+      <div id="help">
+        <div class="pc"><b>WASD</b> 걷기 · <b>Shift</b> 달리기 · <b>스페이스</b> 점프, 공중에서 누르고 있으면 글라이더<br>
+        <b>마우스 왼쪽</b> 도구 쓰기 · <b>오른쪽</b> 땅 쌓기 · <b>1~0, 휠</b> 도구와 건물 고르기<br>
+        <b>R</b> 돌리기 · <b>T</b> 시간 넘기기 · <b>H</b> 글씨 숨기기 · <b>M</b> 소리 · <b>Esc</b> 메뉴</div>
+        <div class="phone"><b>왼쪽 화면</b> 밀어서 걷기 · <b>오른쪽 화면</b> 밀어서 둘러보기<br>아래 칸을 눌러 도구와 건물을 골라요</div>
+      </div>
+      <button id="reset" type="button">처음부터 새로 하기</button>
+      <p id="fps"></p>
+    </div>
+  </div>
+  <script>
+    // 시작하지 못하면 이유를 알려 준다
+    window.addEventListener("error", () => {
+      const b = document.getElementById("start");
+      if (b.disabled) document.getElementById("message").textContent =
+        "3D 화면을 열지 못했어요. 인터넷 연결을 확인하고 새로고침하거나 크롬, 엣지 최신 버전으로 열어 보세요.";
+    }, true);
+  </script>
+  <script type="module" src="game.js?v=1"></script>
+</body>
+</html>
