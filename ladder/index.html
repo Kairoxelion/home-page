@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>사다리 타기</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🪜</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- 첫 화면: 사람과 내기 정하기 -->
+  <main id="setup">
+    <h1>사다리 타기</h1>
+
+    <section>
+      <div class="row">
+        <h2>누가 하나요?</h2>
+        <div class="stepper">
+          <button id="minus" type="button" aria-label="한 명 빼기">−</button>
+          <output id="count"></output>
+          <button id="plus" type="button" aria-label="한 명 더하기">+</button>
+        </div>
+      </div>
+      <div id="names" class="inputs"></div>
+    </section>
+
+    <section>
+      <h2>무슨 내기인가요?</h2>
+      <div id="bets" class="bets"></div>
+      <div id="results" class="inputs"></div>
+      <p class="help">칸을 눌러 마음대로 바꿔 쓰세요. 결과 자리는 시작할 때 섞여요.</p>
+    </section>
+
+    <button id="start" class="main-button" type="button">사다리 만들기</button>
+  </main>
+
+  <!-- 게임 화면: 사다리 -->
+  <main id="play" hidden>
+    <div class="board">
+      <div id="top" class="cells"></div>
+      <svg id="ladder" role="img" aria-label="사다리"></svg>
+      <div id="bottom" class="cells"></div>
+    </div>
+
+    <aside>
+      <p id="message" aria-live="polite"></p>
+      <ul id="summary"></ul>
+      <button id="all" class="main-button" type="button">모두 내려가기</button>
+      <button id="again" class="main-button" type="button">한 판 더</button>
+      <div class="row">
+        <button id="back" class="sub-button" type="button">내기 바꾸기</button>
+        <button id="sound" class="sub-button" type="button"></button>
+      </div>
+    </aside>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
