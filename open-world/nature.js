@@ -7,8 +7,23 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const 층 = { 풀밭: 0, 숲바닥: 1, 바위: 2, 모래: 3, 눈: 4, 흙: 5, 나무껍질: 6, 나무판자: 7 };
 
 // ── 재질 그림 여덟 장 만들기 (코드로 그린 무늬) ──
-// 사진 재질을 쓰려면 assets 폴더에 그림을 넣고 아래 목록에 [색 그림, 굴곡 그림]을 적으면 된다
-export const 사진재질 = {};
+// 아래 목록에 있는 층은 Poly Haven의 사진(CC0)으로 바꾼다: [파일 이름, 색 곱하기, 색의 진하기]
+// 사진을 불러오지 못하면 코드로 그린 무늬가 그대로 쓰인다
+export const 사진재질 = {
+  0: ["leafy_grass", [0.4, 0.72, 0.34], 0.9], 1: ["forest_leaves_03", [1.5, 1.35, 1.15], 1.0], 2: ["rock_face_03", [0.92, 0.97, 1.05], 0.45], 3: ["coast_sand_01", [1.95, 1.85, 1.75], 0.9],
+  4: ["snow_02", [1.75, 1.8, 1.9], 0.3], 6: ["pine_bark", [1.0, 0.95, 0.9], 0.55], 7: ["brown_planks_09", [1.15, 0.92, 0.7], 1.1],
+};
+const 모델 = {};
+const 그림열기 = async (이름) => { const i = new Image(); i.src = "assets/" + 이름 + ".webp"; await i.decode(); return i; };
+async function 모델열기() { // 바위의 굴곡 지도와 고사리, 덤불 모양
+  const 파일 = async (f) => { const q = await fetch("assets/" + f); if (!q.ok) throw new Error(f); return q.arrayBuffer(); };
+  const 풀 = async (이름) => { const [b, 색, 투] = await Promise.all([파일(이름 + ".bin"), 그림열기(이름 + "_d"), 그림열기(이름 + "_a")]), 머리 = new Uint32Array(b, 0, 4), 모양 = []; let o = 16;
+    for (const k of [0, 2]) { const n = 머리[k], m = 머리[k + 1], g = new THREE.BufferGeometry(), 읽 = (c) => { const a = new Float32Array(b, o, n * c); o += n * c * 4; return a; }; const P = 읽(3), L = 읽(3), U = 읽(2); let 키 = 0; for (let i = 1; i < P.length; i += 3) 키 = Math.max(키, P[i]); for (let i = 0; i < L.length; i += 3) { L[i + 1] = Math.abs(L[i + 1]) + 0.8; const l = Math.hypot(L[i], L[i + 1], L[i + 2]); L[i] /= l; L[i + 1] /= l; L[i + 2] /= l; }
+      g.setAttribute("position", new THREE.BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.BufferAttribute(L, 3)); g.setAttribute("uv", new THREE.BufferAttribute(U, 2)); g.setAttribute("shade", new THREE.BufferAttribute(Float32Array.from({ length: n }, (_, i) => 0.4 + 0.7 * Math.max(0, P[i * 3 + 1] / 키)), 1)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(b, o, m), 1)); o += m * 4; 모양.push(g); }
+    const c = document.createElement("canvas"), w = (c.width = 색.width), h = (c.height = 색.height), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(투, 0, 0, w, h); const a = x.getImageData(0, 0, w, h).data; x.drawImage(색, 0, 0); const d = x.getImageData(0, 0, w, h).data; for (let i = 0; i < d.length; i += 4) d[i + 3] = a[i];
+    const t = new THREE.DataTexture(new Uint8Array(d.buffer), w, h); Object.assign(t, { colorSpace: THREE.SRGBColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8, needsUpdate: true }); return { 모양, 그림: t }; };
+  const [바위, 고사리, 들풀] = await Promise.all([파일("rocks.bin"), 풀("fern_02"), 풀("shrub_03")]); Object.assign(모델, { 바위: new Uint16Array(바위), 고사리, 들풀 });
+}
 const 무늬GLSL = 노이즈GLSL + `
 uniform int uL;
 vec3 vor(vec2 p,float per){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.,id=0.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y),c=mod(i+g,per); vec2 o=h22(c+.7); float d=length(g+o-f); if(d<a){ b=a; a=d; id=h21(c+3.3);} else if(d<b) b=d; } return vec3(a,b-a,id); }
@@ -32,13 +47,14 @@ export const 배열 = { uAlb: { value: null }, uNor: { value: null } };
 export async function 재질그림만들기(r) {
   const n = 1024, 만들기 = () => { const t = new THREE.WebGLArrayRenderTarget(n, n, 8, { depthBuffer: false }); Object.assign(t.texture, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, generateMipmaps: false, anisotropy: 8 }); return t; };
   const A = 만들기(), N = 만들기(), 밑그림 = 화면재질(무늬GLSL, { uL: { value: 0 } }), 임시 = new THREE.WebGLRenderTarget(n, n, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }), 재질 = 화면재질(굴곡GLSL, { tA: { value: 임시.texture }, uL: { value: 0 }, uE: { value: 0 } });
-  const 사진 = 화면재질(`uniform sampler2D tA,tB; uniform float uE; void main(){ vec3 c=texture2D(tA,vec2(vUv.x,1.-vUv.y)).rgb; float l=dot(c,vec3(.33)); if(uE<.5) gl_FragColor=vec4(sqrt(c),clamp(sqrt(l)*1.3,0.,1.)); else { vec3 m=texture2D(tB,vec2(vUv.x,1.-vUv.y)).rgb; gl_FragColor=vec4(m.r,1.-m.g,clamp(.55+sqrt(l),0.,1.),1.); } }`, { tA: { value: null }, tB: { value: null }, uE: { value: 0 } });
-  const 읽기 = new THREE.TextureLoader();
+  const 사진 = 화면재질(`uniform sampler2D tA,tB; uniform float uE,uSat; uniform vec3 uGain; void main(){ vec3 c=texture2D(tA,vec2(vUv.x,1.-vUv.y)).rgb; float l=dot(c,vec3(.33)); c=clamp(mix(vec3(l),c,uSat)*uGain,0.,1.); if(uE<.5) gl_FragColor=vec4(sqrt(c),clamp(sqrt(l)*1.3,0.,1.)); else { vec3 m=texture2D(tB,vec2(vUv.x,1.-vUv.y)).rgb; gl_FragColor=vec4(m.r,1.-m.g,clamp(.55+sqrt(l),0.,1.),1.); } }`, { tA: { value: null }, tB: { value: null }, uE: { value: 0 }, uSat: { value: 1 }, uGain: { value: V(1, 1, 1) } });
+  const 읽기 = new THREE.TextureLoader(), 사진들 = {};
+  await Promise.all([...Object.entries(사진재질).map(async ([l, [이름]]) => { try { 사진들[l] = await Promise.all(["_d", "_n"].map((k) => 읽기.loadAsync(`assets/${이름}${k}.webp`))); } catch { /* 코드로 그린 무늬를 쓴다 */ } }), 모델열기().catch(() => {})]);
   for (let l = 0; l < 8; l++) {
     let m = 재질;
-    if (사진재질[l]) { const [a, b] = await Promise.all(사진재질[l].map((f) => 읽기.loadAsync("assets/" + f))); a.colorSpace = THREE.SRGBColorSpace; m = 사진; m.uniforms.tA.value = a; m.uniforms.tB.value = b; }
+    if (사진들[l]) { const [a, b] = 사진들[l]; a.colorSpace = THREE.SRGBColorSpace; 사진.uniforms.uGain.value.set(...사진재질[l][1]); 사진.uniforms.uSat.value = 사진재질[l][2]; m = 사진; m.uniforms.tA.value = a; m.uniforms.tB.value = b; }
     else { 밑그림.uniforms.uL.value = m.uniforms.uL.value = l; 화면그리기(r, 밑그림, 임시); }
-    for (const e of [0, 1]) { m.uniforms.uE.value = e; 화면그리기(r, m, e ? N : A, l); }
+    for (const e of [0, 1]) { m.uniforms.uE.value = e; 화면그리기(r, m, e ? N : A, l); } 사진들[l]?.forEach((t) => t.dispose());
   }
   const gl = r.getContext(); // 멀리서도 깨끗하게 보이도록 작은 그림들도 만든다
   for (const t of [A, N]) { r.state.bindTexture(gl.TEXTURE_2D_ARRAY, r.properties.get(t.texture).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); r.state.unbindTexture(); }
@@ -101,7 +117,7 @@ export const 땅재질 = 심기(기본(), {
 });
 땅재질.side = THREE.FrontSide;
 export const 바위재질 = 심기(기본(), { 색: `{ vec4 a,b; vec3 n,n2; float o,o2; float d=length(vW-uCam); tri(vW*.33,gN,${층.바위}.,a,n,o); tri(vW*.09,gN,${층.바위}.,b,n2,o2); vec4 m=texture2D(uNoise,vW.xz*.021); vec3 c=mix(a.rgb,b.rgb,.45)*(.75+.6*m.r); vec3 t=n+n2*.7;
-  float ms=smoothstep(.45,.85,gN.y+(a.a-.5)*.7+(m.g-.5)*.9)*smoothstep(1.5,3.,vW.y)*smoothstep(100.,70.,vW.y); if(ms>.01){ vec4 g=A_(vW.xz*.6,${층.풀밭}.); c=mix(c,g.rgb*vec3(.75,.9,.6),ms*.85); t*=1.-ms*.5; } 
+  float ms=smoothstep(.75,1.15,gN.y+(a.a-.5)*.7+(m.g-.5)*1.4)*smoothstep(1.5,3.,vW.y)*smoothstep(100.,70.,vW.y); if(ms>.01){ vec4 g=A_(vW.xz*.6,${층.풀밭}.); c=mix(c,g.rgb*vec3(.75,.9,.6),ms*.85); t*=1.-ms*.5; } 
   float sn=smoothstep(98.,112.,vW.y)*smoothstep(.35,.7,gN.y); c=mix(c,vec3(.8,.85,.92),sn); float wet=smoothstep(.7,.1,vW.y); c*=mix(1.,.5,wet)*mix(1.,o,.8); gRough=mix(.9,.35,wet); diffuseColor.rgb=c; gN=normalize(gN+(t-gN*dot(t,gN))*1.1); }` });
 const 흔들림 = `#include <begin_vertex>
   #ifdef USE_INSTANCING
@@ -124,7 +140,7 @@ function 잎그림(종류) {
     const 가지 = (x, y, a, L, 깊이) => { const ex = x + Math.cos(a) * L, ey = y + Math.sin(a) * L; const 잔 = 깊이 < 2 ? Math.floor(L / (깊이 ? 26 : 30)) : 0;
       for (let i = 1; i <= 잔; i++) { const t = i / (잔 + 0.6), px = x + (ex - x) * t, py = y + (ey - y) * t; for (const s of [-1, 1]) 가지(px, py, a + s * (0.75 + r() * 0.25), (깊이 ? 60 : 300) * (1 - t * 0.8) * (0.75 + r() * 0.35), 깊이 + 1); }
       g.strokeStyle = 색(24, 28, 17); g.lineWidth = [9, 4, 2.5][깊이]; g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke();
-      const m = Math.floor(L / 3.1); for (let i = 0; i < m; i++) { const t = i / m, px = x + (ex - x) * t, py = y + (ey - y) * t; for (const s of [-1, 1]) { const b = a + s * (0.55 + r() * 0.6), q = 15 + r() * 11; g.strokeStyle = 색(92 + r() * 26, 26 + r() * 16, 12 + r() * 17 + t * 5); g.lineWidth = 2.6; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(b) * q, py + Math.sin(b) * q); g.stroke(); } } };
+      const m = Math.floor(L / 2.1); for (let i = 0; i < m; i++) { const t = i / m, px = x + (ex - x) * t, py = y + (ey - y) * t; for (const s of [-1, 1]) { const b = a + s * (0.55 + r() * 0.6), q = 15 + r() * 11; g.strokeStyle = 색(92 + r() * 26, 26 + r() * 16, 12 + r() * 17 + t * 5); g.lineWidth = 1.7; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(b) * q, py + Math.sin(b) * q); g.stroke(); } } };
     가지(n / 2, n - 6, -Math.PI / 2, n * 0.93, 0);
   } else if (종류 === "참나무") {
     const 잎 = (x, y, a, s) => { g.save(); g.translate(x, y); g.rotate(a); const l = 15 + r() * 15, h = 74 + r() * 26; const q = g.createLinearGradient(0, 0, s, 0); q.addColorStop(0, 색(h, 42, l * 0.8)); q.addColorStop(1, 색(h, 46, l * 1.15)); g.fillStyle = q; g.beginPath(); g.moveTo(0, 0); for (let i = 0; i <= 10; i++) { const t = i / 10; g.lineTo(s * t, -Math.sin(Math.PI * Math.pow(t, 0.8)) * s * 0.27 * (1 + 0.16 * Math.sin(i * 2.6))); } for (let i = 10; i >= 0; i--) { const t = i / 10; g.lineTo(s * t, Math.sin(Math.PI * Math.pow(t, 0.8)) * s * 0.27 * (1 + 0.16 * Math.sin(i * 2.6))); } g.fill(); g.strokeStyle = 색(h - 8, 38, l * 1.6); g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, 0); g.lineTo(s * 0.95, 0); g.stroke(); g.restore(); };
@@ -184,10 +200,15 @@ function 참나무만들기(씨) {
 }
 function 덤불만들기(씨) { const r = 난수(씨 * 77), 잎 = new 잎모음(); for (let i = 0; i < 34; i++) { const a = r() * 6.28, b = 0.25 + r() * 1.2, 위 = V(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)), 옆 = V(r() - 0.5, r() - 0.5, r() - 0.5).cross(위).normalize(), s = 0.75 + r() * 0.35; 잎.판(위.clone().multiplyScalar(0.12 + r() * 0.42).setY(r() * 0.35), 위, 옆, s, s, 0.08, 1, (p) => p.clone().add(V(0, 0.3, 0)).normalize(), (p) => 0.35 + Math.max(0, p.y) * 0.62); } return 잎.모양(); }
 function 고사리만들기(씨) { const r = 난수(씨 * 57), 잎 = new 잎모음(); for (let i = 0; i < 11; i++) { const a = i / 11 * 6.28 + r() * 0.5, b = 0.65 + r() * 0.5, L = 0.75 + r() * 0.35; 잎.판(V(0, -0.03, 0), V(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)), V(-Math.sin(a), 0, Math.cos(a)), L, L * 0.5, L * 0.62, 5, () => V(Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35).normalize(), (p) => 0.45 + Math.hypot(p.x, p.z) * 0.75); } return 잎.모양(); }
+function 굴곡(d, k) { // 진짜 바위를 본뜬 지도에서 그 방향의 튀어나온 정도를 읽는다
+  const u = ((Math.atan2(d.z, d.x) + Math.PI) / 6.28319) * 128 - 0.5, v = (Math.acos(Math.max(-1, Math.min(1, d.y))) / Math.PI) * 64 - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, R = (x, y) => 모델.바위[k * 8192 + Math.max(0, Math.min(63, y)) * 128 + ((x + 128) % 128)] / 65535;
+  return (R(i, j) * (1 - a) + R(i + 1, j) * a) * (1 - b) + (R(i, j + 1) * (1 - a) + R(i + 1, j + 1) * a) * b;
+}
 function 바위만들기(씨, 세밀) {
   const g = new THREE.IcosahedronGeometry(1, 세밀), p = g.attributes.position, r = 난수(씨 * 13), 면 = []; for (let i = 0; i < 11; i++) 면.push([V(r() - 0.5, r() - 0.35, r() - 0.5).normalize(), 0.58 + r() * 0.3]);
   const 늘 = V(1 + r() * 0.5, 0.65 + r() * 0.3, 0.85 + r() * 0.3), q = V(0, 0, 0), 모음 = new Map();
-  for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i).normalize(); const o = q.clone(); let d = 1; for (const [n, k] of 면) { const e = q.dot(n); if (e > 0.01) d = Math.min(d, THREE.MathUtils.lerp(k / e, d, 0.1)); } d += (Math.sin(o.x * 7 + 씨) * Math.sin(o.y * 8 + 1) * Math.sin(o.z * 6 + 2)) * 0.045 + Math.sin(o.x * 19 + o.y * 13) * Math.sin(o.z * 17 + o.y * 7) * 0.014; q.multiplyScalar(d).multiply(늘); p.setXYZ(i, q.x, q.y, q.z); }
+  for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i).normalize(); const o = q.clone(); let d = 1; if (모델.바위) d = 굴곡(q, 씨 > 2 ? 1 : 0); else for (const [n, k] of 면) { const e = q.dot(n); if (e > 0.01) d = Math.min(d, THREE.MathUtils.lerp(k / e, d, 0.1)); } d += (Math.sin(o.x * 7 + 씨) * Math.sin(o.y * 8 + 1) * Math.sin(o.z * 6 + 2)) * 0.045 + Math.sin(o.x * 19 + o.y * 13) * Math.sin(o.z * 17 + o.y * 7) * 0.014; q.multiplyScalar(d).multiply(늘); p.setXYZ(i, q.x, q.y, q.z); }
+  if (모델.바위) { g.computeBoundingBox(); const b = g.boundingBox, c = b.getCenter(V(0, 0, 0)), s = b.getSize(V(0, 0, 0)); g.translate(-c.x, -c.y, -c.z); g.scale(2.1 / s.x, (1.35 + r() * 0.25) / s.y, 2.0 / s.z); }
   g.computeVertexNormals(); const n = g.attributes.normal, 열 = (i) => `${Math.round(p.getX(i) * 1e3)},${Math.round(p.getY(i) * 1e3)},${Math.round(p.getZ(i) * 1e3)}`;
   for (let i = 0; i < p.count; i++) { const k = 열(i); if (!모음.has(k)) 모음.set(k, V(0, 0, 0)); 모음.get(k).add(q.fromBufferAttribute(n, i)); } for (let i = 0; i < p.count; i++) { q.copy(모음.get(열(i))).normalize(); n.setXYZ(i, q.x, q.y, q.z); } return g;
 }
@@ -223,8 +244,9 @@ export class 숲 {
     const 잎M = [잎재질(그림[0], "0.55", "0.0016", a2c), 잎재질(그림[1], "0.8", "0.0016", a2c), 잎재질(그림[2], "0.9", "0.03", a2c), 잎재질(그림[1], "0.8", "0.02", a2c)]; this.잎M = 잎M;
     const 묶음 = (g, m, n, 그림자 = true) => { const q = new THREE.InstancedMesh(g, m, n); q.frustumCulled = false; q.castShadow = 그림자; q.receiveShadow = true; q.count = 0; 장면.add(q); return q; };
     for (const v of this.변형) { v.a = 묶음(v.줄기, 껍질재질, 700); v.b = 묶음(v.잎, 잎M[v.종], 700); v.b.instanceMatrix = v.a.instanceMatrix; }
-    this.바위들 = [1, 2, 3, 4].map((s) => [묶음(바위만들기(s, 11), 바위재질, 400), 묶음(바위만들기(s, 4), 바위재질, 2500)]);
-    this.덤불들 = [1, 2].map((s) => 묶음(덤불만들기(s), 잎M[3], 900)); this.고사리들 = [1, 2].map((s) => 묶음(고사리만들기(s), 잎M[2], 900, false));
+    this.바위들 = [1, 2, 3, 4].map((s) => [묶음(바위만들기(s, 15), 바위재질, 400), 묶음(바위만들기(s, 4), 바위재질, 2500)]);
+    this.덤불들 = [1, 2].map((s) => 묶음(덤불만들기(s), 잎M[3], 900)); const 풀잎 = (m, 배) => { const t = 잎재질(m.그림, "0.9", "0.03", a2c); return m.모양.map((g) => 묶음(g.scale(배, 배, 배), t, 400, false)); };
+    this.고사리들 = 모델.고사리 ? [...풀잎(모델.고사리, 1.9), ...풀잎(모델.들풀, 1.5)] : [1, 2].map((s) => 묶음(고사리만들기(s), 잎M[2], 900, false));
     const 사진 = 나무사진찍기(r, this.변형, 그림), [m, d] = 사진나무재질(사진, a2c), g = new THREE.InstancedBufferGeometry(), 최대 = 30000; this.최대 = 최대;
     g.setAttribute("position", new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3]);
     this.aP = new THREE.InstancedBufferAttribute(new Float32Array(최대 * 4), 4); this.aI = new THREE.InstancedBufferAttribute(new Float32Array(최대 * 2), 2); g.setAttribute("aP", this.aP); g.setAttribute("aI", this.aI); g.instanceCount = 0;
@@ -237,7 +259,7 @@ export class 숲 {
     for (const c of 조각들) for (const o of c.물체) { const d = (o.x - 카.x) ** 2 + (o.z - 카.z) ** 2;
       if (o.종류 <= 1) { const v = this.변형번호(o.종류, o.모양); if (d < D2) 넣기(this.변형[v].a, o); else if (n < this.최대) { this.aP.setXYZW(n, o.x, o.y, o.z, o.크기); this.aI.setXY(n, o.각도, v); n++; } }
       else if (o.종류 === 물체.바위) { if (d < D2 * 0.5) 넣기(this.바위들[o.모양 % 4][0], o); else if (d < (o.크기 * 400) ** 2) 넣기(this.바위들[o.모양 % 4][1], o); }
-      else if (d < D2 * 1.3) 넣기((o.종류 === 물체.덤불 ? this.덤불들 : this.고사리들)[o.모양 % 2], o); }
+      else if (o.종류 === 물체.덤불) { if (d < D2 * 1.3) 넣기(this.덤불들[o.모양 % 2], o); } else if (d < D2 * 0.6) 넣기(this.고사리들[o.모양 % this.고사리들.length], o); }
     for (const m of 모두) m.instanceMatrix.needsUpdate = true; for (const v of this.변형) v.b.count = v.a.count; this.먼.geometry.instanceCount = n; this.aP.needsUpdate = this.aI.needsUpdate = true;
   }
   쓰러질나무(o) { // 베어진 나무 한 그루를 따로 꺼내 넘어뜨릴 수 있게 한다
