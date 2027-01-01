@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>별똥별 피하기 3D</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text></svg>">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <main id="game">
@@ -48,6 +48,7 @@
       <p id="message">운석을 피하고 별을 모으세요!<br>아슬아슬하게 피하면 추가 점수를 얻어요.<br>빛나는 아이템을 얻으면 특별한 힘이 생겨요.<br>점수를 채우면 보라색 포탈이 열려요.</p>
       <p id="best"></p>
       <button id="start" type="button" disabled>우주 준비 중...</button>
+      <div id="quality" role="group" aria-label="그래픽 품질"><span>그래픽</span></div>
       <p class="help">컴퓨터: 방향키(또는 WASD)나 마우스로 방향 바꾸기<br>스페이스나 마우스 누르기: 부스트<br>휴대폰: 화면을 누른 채 가고 싶은 쪽으로 밀기</p>
     </div>
   </main>
@@ -63,9 +64,14 @@
   <!-- 무료 3D 도구 Three.js (MIT 라이선스) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"
     integrity="sha256-il9ySZA7VNMPefcIaZ0v7S1qHQdBpM1BN30fAbtaInE=" crossorigin="anonymous"></script>
-  <script src="settings.js?v=7"></script>
-  <script src="graphics.js?v=7"></script>
-  <script src="items.js?v=7"></script>
-  <script src="game.js?v=7"></script>
+  <script src="settings.js?v=8"></script>
+  <script src="gfx-base.js?v=8"></script>
+  <script src="gfx-space.js?v=8"></script>
+  <script src="gfx-models.js?v=8"></script>
+  <script src="gfx-effects.js?v=8"></script>
+  <script src="gfx-post.js?v=8"></script>
+  <script src="graphics.js?v=8"></script>
+  <script src="items.js?v=8"></script>
+  <script src="game.js?v=8"></script>
 </body>
 </html>

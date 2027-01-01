@@ -249,3 +249,19 @@ body {
 #start:hover:enabled { background: #ffe58a; }
 #start:focus-visible, #sound:focus-visible { outline: 3px solid #7fd4ff; }
 @media (pointer: coarse) { #pickup { bottom: 150px; } } /* 부스트 버튼과 겹치지 않게 */
+
+/* 그래픽 품질 단추 */
+#quality { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+#quality span { margin-right: 4px; color: #b9c1e6; }
+#quality button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(160, 180, 255, 0.45);
+  border-radius: 10px;
+  background: rgba(10, 16, 40, 0.6);
+  color: #dfe5ff;
+  font: inherit;
+  cursor: pointer;
+}
+#quality button[aria-pressed="true"] { border-color: #ffd84d; background: #ffd84d; color: #1a1400; font-weight: bold; }
+#quality button:focus-visible { outline: 3px solid #7fd4ff; }
