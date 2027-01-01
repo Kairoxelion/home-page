@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>별똥별 피하기 3D</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text></svg>">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <main id="game">
@@ -42,6 +42,10 @@
 
     <button id="sound" type="button" aria-label="소리 켜기 또는 끄기">🔊</button>
 
+    <!-- 음량을 따로따로 조절하는 창 -->
+    <button id="volume" type="button" aria-label="음량 조절 열기" aria-expanded="false" aria-controls="mixer">🎚️</button>
+    <div id="mixer" role="group" aria-label="음량 조절" hidden></div>
+
     <!-- 시작 화면과 게임 오버 화면 -->
     <div id="panel">
       <h1 id="title">별똥별 피하기 3D</h1>
@@ -64,14 +68,17 @@
   <!-- 무료 3D 도구 Three.js (MIT 라이선스) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"
     integrity="sha256-il9ySZA7VNMPefcIaZ0v7S1qHQdBpM1BN30fAbtaInE=" crossorigin="anonymous"></script>
-  <script src="settings.js?v=8"></script>
-  <script src="gfx-base.js?v=8"></script>
-  <script src="gfx-space.js?v=8"></script>
-  <script src="gfx-models.js?v=8"></script>
-  <script src="gfx-effects.js?v=8"></script>
-  <script src="gfx-post.js?v=8"></script>
-  <script src="graphics.js?v=8"></script>
-  <script src="items.js?v=8"></script>
-  <script src="game.js?v=8"></script>
+  <script src="settings.js?v=9"></script>
+  <script src="gfx-base.js?v=9"></script>
+  <script src="gfx-space.js?v=9"></script>
+  <script src="gfx-models.js?v=9"></script>
+  <script src="gfx-effects.js?v=9"></script>
+  <script src="gfx-post.js?v=9"></script>
+  <script src="graphics.js?v=9"></script>
+  <script src="snd-bank.js?v=9"></script>
+  <script src="snd-mix.js?v=9"></script>
+  <script src="snd-music.js?v=9"></script>
+  <script src="items.js?v=9"></script>
+  <script src="game.js?v=9"></script>
 </body>
 </html>

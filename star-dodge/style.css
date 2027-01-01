@@ -201,7 +201,7 @@ body {
 #boost:active { background: rgba(80, 170, 255, 0.65); }
 @media (pointer: coarse) { #boost { display: block; } }
 
-#sound {
+#sound, #volume {
   position: absolute;
   right: 8px;
   top: 50px;
@@ -247,7 +247,7 @@ body {
 }
 #start:disabled { background: #8a8152; cursor: wait; }
 #start:hover:enabled { background: #ffe58a; }
-#start:focus-visible, #sound:focus-visible { outline: 3px solid #7fd4ff; }
+#start:focus-visible, #sound:focus-visible, #volume:focus-visible { outline: 3px solid #7fd4ff; }
 @media (pointer: coarse) { #pickup { bottom: 150px; } } /* 부스트 버튼과 겹치지 않게 */
 
 /* 그래픽 품질 단추 */
@@ -265,3 +265,23 @@ body {
 }
 #quality button[aria-pressed="true"] { border-color: #ffd84d; background: #ffd84d; color: #1a1400; font-weight: bold; }
 #quality button:focus-visible { outline: 3px solid #7fd4ff; }
+
+/* 음량 조절 */
+#volume { right: 54px; }
+#mixer {
+  position: absolute;
+  right: 12px;
+  top: 98px;
+  z-index: 2;
+  display: grid;
+  gap: 4px;
+  padding: 10px 14px;
+  border: 1px solid rgba(160, 180, 255, 0.35);
+  border-radius: 14px;
+  background: rgba(8, 12, 30, 0.88);
+  font-size: 14px;
+}
+#mixer[hidden] { display: none; }
+#mixer label { display: grid; grid-template-columns: 62px 130px 30px; align-items: center; gap: 8px; min-height: 36px; }
+#mixer input { width: 100%; accent-color: #ffd84d; cursor: pointer; }
+#mixer output { text-align: right; color: #b9c1e6; font-variant-numeric: tabular-nums; }
