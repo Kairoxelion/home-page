@@ -221,11 +221,11 @@ const 빛재질 = (더) => new THREE.MeshBasicMaterial({ transparent: true, blen
 const 금간바위 = [바위모양(41, { 촘촘함: 15, 금: 0.035, 분화구: 3 }), 바위모양(57, { 촘촘함: 15, 금: 0.05, 분화구: 2 })];
 
 const 무리 = {
-  바위0: 무리만들기(바위모양(3), 바위재질(), 90),
-  바위1: 무리만들기(바위모양(11, { 울퉁: 1.1 }), 바위재질(), 90),
-  바위2: 무리만들기(바위모양(23, { 분화구: 12 }), 바위재질(), 90),
+  바위0: 무리만들기(바위모양(3), 바위재질(), 200),
+  바위1: 무리만들기(바위모양(11, { 울퉁: 1.1 }), 바위재질(), 200),
+  바위2: 무리만들기(바위모양(23, { 분화구: 12 }), 바위재질(), 200),
   광물: 무리만들기(바위모양(7, { 촘촘함: 2, 울퉁: 1.2, 분화구: 0 }),
-    new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.12, metalness: 0.75, envMapIntensity: 2.6, emissive: 0x0d4a66, emissiveIntensity: 0.9 }), 30),
+    new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.12, metalness: 0.75, envMapIntensity: 2.6, emissive: 0x0d4a66, emissiveIntensity: 0.9 }), 250),
   분열: 무리만들기(금간바위[0], 바위재질(), 20),
   화염: 무리만들기(금간바위[1], 바위재질({ emissive: 0x3a0a00 }), 20),
   빛나는속: 무리만들기(new THREE.IcosahedronGeometry(0.84, 4), new THREE.MeshBasicMaterial({ fog: true }), 40),
@@ -237,7 +237,7 @@ const 무리 = {
   고리: 무리만들기(new THREE.RingGeometry(0.86, 1, 40), 빛재질({ side: THREE.DoubleSide }), 20),
   잔상: 무리만들기(금간바위[0], new THREE.MeshLambertMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 120),
   꼬리: 무리만들기(new THREE.ConeGeometry(1, 1, 12, 1, true).translate(0, 0.5, 0), 빛재질(), 20),
-  빛: 무리만들기(new THREE.PlaneGeometry(2, 2), 빛재질({ map: 빛그림 }), 700),
+  빛: 무리만들기(new THREE.PlaneGeometry(2, 2), 빛재질({ map: 빛그림 }), 1200),
 };
 for (const 이름 of ["예고길", "고리", "잔상", "꼬리", "빛"]) 무리[이름].renderOrder = 5;
 
@@ -795,6 +795,16 @@ function 장면그리기(장면, dt) {
     m.instanceColor.needsUpdate = true;
   }
   화면.render(세상, 카메라);
+}
+
+// 게임 중에 처음 보는 모델이 나올 때 멈칫하지 않도록, 시작 전에 모든 모델을 한 번씩 그려 둔다
+function 미리그리기() {
+  const 숨은것 = [];
+  세상.traverse((o) => { if (!o.visible) { o.visible = true; 숨은것.push(o); } });
+  임시행렬.makeScale(0.001, 0.001, 0.001);
+  for (const m of 모든무리) { m.setMatrixAt(0, 임시행렬); m.count = 1; }
+  화면.render(세상, 카메라);
+  for (const o of 숨은것) o.visible = false;
 }
 
 // ---------- 화면 크기와 자동 화질 조절 ----------

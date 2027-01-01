@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>별똥별 피하기 3D</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text></svg>">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <main id="game">
@@ -24,6 +24,10 @@
     <!-- 스테이지 이름처럼 잠깐 나오는 글씨 -->
     <div id="banner" aria-live="polite"></div>
 
+    <!-- 운석 폭풍이 올 때 가장자리가 붉게 빛난다 -->
+    <div id="storm"></div>
+    <!-- 아슬아슬하게 피했을 때 나오는 추가 점수 -->
+    <div id="bonus"></div>
     <!-- 포탈이 화면 밖에 있을 때 방향을 알려 주는 화살표 -->
     <div id="arrow" hidden>➤</div>
     <!-- 휴대폰용 부스트 버튼 -->
@@ -34,7 +38,7 @@
     <!-- 시작 화면과 게임 오버 화면 -->
     <div id="panel">
       <h1 id="title">별똥별 피하기 3D</h1>
-      <p id="message">날아오는 운석을 피하고 별을 모으세요!<br>점수를 채우면 보라색 포탈이 열려요.</p>
+      <p id="message">운석을 피하고 별을 모으세요!<br>아슬아슬하게 피하면 추가 점수를 얻어요.<br>점수를 채우면 보라색 포탈이 열려요.</p>
       <p id="best"></p>
       <button id="start" type="button" disabled>우주 준비 중...</button>
       <p class="help">컴퓨터: 방향키(또는 WASD)나 마우스로 방향 바꾸기<br>스페이스나 마우스 누르기: 부스트<br>휴대폰: 화면을 누른 채 가고 싶은 쪽으로 밀기</p>
@@ -52,8 +56,8 @@
   <!-- 무료 3D 도구 Three.js (MIT 라이선스) -->
   <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"
     integrity="sha256-il9ySZA7VNMPefcIaZ0v7S1qHQdBpM1BN30fAbtaInE=" crossorigin="anonymous"></script>
-  <script src="settings.js?v=4"></script>
-  <script src="graphics.js?v=4"></script>
-  <script src="game.js?v=4"></script>
+  <script src="settings.js?v=5"></script>
+  <script src="graphics.js?v=5"></script>
+  <script src="game.js?v=5"></script>
 </body>
 </html>
