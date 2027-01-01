@@ -221,25 +221,111 @@ const 빛재질 = (더) => new THREE.MeshBasicMaterial({ transparent: true, blen
 const 금간바위 = [바위모양(41, { 촘촘함: 15, 금: 0.035, 분화구: 3 }), 바위모양(57, { 촘촘함: 15, 금: 0.05, 분화구: 2 })];
 
 const 무리 = {
-  바위0: 무리만들기(바위모양(3), 바위재질(), 200),
-  바위1: 무리만들기(바위모양(11, { 울퉁: 1.1 }), 바위재질(), 200),
-  바위2: 무리만들기(바위모양(23, { 분화구: 12 }), 바위재질(), 200),
+  바위0: 무리만들기(바위모양(3), 바위재질(), 320),
+  바위1: 무리만들기(바위모양(11, { 울퉁: 1.1 }), 바위재질(), 320),
+  바위2: 무리만들기(바위모양(23, { 분화구: 12 }), 바위재질(), 320),
   광물: 무리만들기(바위모양(7, { 촘촘함: 2, 울퉁: 1.2, 분화구: 0 }),
-    new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.12, metalness: 0.75, envMapIntensity: 2.6, emissive: 0x0d4a66, emissiveIntensity: 0.9 }), 250),
+    new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.12, metalness: 0.75, envMapIntensity: 2.6, emissive: 0x0d4a66, emissiveIntensity: 0.9 }), 320),
   분열: 무리만들기(금간바위[0], 바위재질(), 20),
   화염: 무리만들기(금간바위[1], 바위재질({ emissive: 0x3a0a00 }), 20),
   빛나는속: 무리만들기(new THREE.IcosahedronGeometry(0.84, 4), new THREE.MeshBasicMaterial({ fog: true }), 40),
   잔해: 무리만들기(잔해모양(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.7, side: THREE.DoubleSide }), 60),
   별: 무리만들기(별모양(), new THREE.MeshStandardMaterial({ color: 0xffc933, roughness: 0.25, metalness: 0.7, emissive: 0xb87400, emissiveIntensity: 0.7, envMapIntensity: 2 }), 20),
-  방패: 무리만들기(new THREE.IcosahedronGeometry(1, 1), 빛재질({ wireframe: true }), 4),
+  방패: 무리만들기(new THREE.IcosahedronGeometry(1, 1), 빛재질({ wireframe: true }), 12),
   // 아래부터는 빛으로 된 것들 (뒤에 있는 것과 밝게 섞인다)
-  예고길: 무리만들기(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), 빛재질({ side: THREE.DoubleSide }), 10),
-  고리: 무리만들기(new THREE.RingGeometry(0.86, 1, 40), 빛재질({ side: THREE.DoubleSide }), 20),
+  예고길: 무리만들기(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), 빛재질({ side: THREE.DoubleSide }), 24),
+  고리: 무리만들기(new THREE.RingGeometry(0.86, 1, 40), 빛재질({ side: THREE.DoubleSide }), 60),
+  얇은고리: 무리만들기(new THREE.RingGeometry(0.955, 1, 64), 빛재질({ side: THREE.DoubleSide }), 60),
   잔상: 무리만들기(금간바위[0], new THREE.MeshLambertMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 120),
   꼬리: 무리만들기(new THREE.ConeGeometry(1, 1, 12, 1, true).translate(0, 0.5, 0), 빛재질(), 20),
   빛: 무리만들기(new THREE.PlaneGeometry(2, 2), 빛재질({ map: 빛그림 }), 1200),
 };
-for (const 이름 of ["예고길", "고리", "잔상", "꼬리", "빛"]) 무리[이름].renderOrder = 5;
+for (const 이름 of ["예고길", "고리", "얇은고리", "잔상", "꼬리", "빛"]) 무리[이름].renderOrder = 5;
+
+// ---------- 아이템 모델 ----------
+// 간단한 도형을 모아서 만든다. 하나하나 [도형, 놓는 자리, 색]
+const 아이템모양들 = {
+  // 방패 모양 판 (둘레에 빛나는 그물 공이 함께 돈다)
+  "보호막"() {
+    const 선 = new THREE.Shape();
+    선.moveTo(0, 0.8); 선.quadraticCurveTo(0.35, 0.62, 0.62, 0.6); 선.quadraticCurveTo(0.66, -0.3, 0, -0.85);
+    선.quadraticCurveTo(-0.66, -0.3, -0.62, 0.6); 선.quadraticCurveTo(-0.35, 0.62, 0, 0.8);
+    const 판 = (두께) => new THREE.ExtrudeGeometry(선, { depth: 두께, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 8 }).center();
+    return [[판(0.1), 놓는법(0, 0, 0), "#e8f4ff"], [판(0.24), 놓는법(0, 0, 0, 0, 0, 0, 0.72), "#1f8fe0"]];
+  },
+  // 모래시계
+  "시간 왜곡"() {
+    const 기둥 = new THREE.CylinderGeometry(0.05, 0.05, 1.7, 8), 받침 = new THREE.CylinderGeometry(0.72, 0.72, 0.14, 24);
+    const 유리 = new THREE.ConeGeometry(0.52, 0.8, 24);
+    const 목록 = [[받침, 놓는법(0, 0.88, 0), "#d8b45a"], [받침, 놓는법(0, -0.88, 0), "#d8b45a"],
+      [유리, 놓는법(0, 0.4, 0, Math.PI), "#3dffe0"], [유리, 놓는법(0, -0.4, 0), "#9dfff0"]];
+    for (let i = 0; i < 4; i++) 목록.push([기둥, 놓는법(Math.cos(i * 1.57) * 0.6, 0, Math.sin(i * 1.57) * 0.6), "#b08a3a"]);
+    return 목록;
+  },
+  // 위로 솟는 화살촉 세 개
+  "초공간 부스트"() {
+    return [0, 1, 2].map((i) => [new THREE.ConeGeometry(0.72 - i * 0.1, 0.7, 4, 1), 놓는법(0, -0.65 + i * 0.6, 0, 0, i * 0.4), ["#ff5a10", "#ff9a30", "#ffe08a"][i]])
+      .concat([[new THREE.CylinderGeometry(0.14, 0.3, 0.5, 12), 놓는법(0, -1.05, 0), "#4a5068"]]);
+  },
+  // 가시가 돋은 검은 공과 분홍 띠
+  "반물질 폭탄"() {
+    const 목록 = [[new THREE.IcosahedronGeometry(0.62, 3), 놓는법(0, 0, 0), "#24102c"],
+      [new THREE.TorusGeometry(0.66, 0.09, 8, 32), 놓는법(0, 0, 0, 1.57), "#ff3fb4"], [new THREE.TorusGeometry(0.66, 0.09, 8, 32), 놓는법(0, 0, 0), "#ff3fb4"]];
+    const 끝 = new THREE.Vector3();
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+      끝.set(x, y, z).normalize();
+      목록.push([new THREE.ConeGeometry(0.15, 0.5, 8), new THREE.Matrix4().compose(끝.clone().multiplyScalar(0.8),
+        new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), 끝), new THREE.Vector3(1, 1, 1)), "#ff9adf"]);
+    }
+    return 목록;
+  },
+  // 말굽자석
+  "중력 자석"() {
+    const 목록 = [[new THREE.TorusGeometry(0.55, 0.24, 12, 24, Math.PI), 놓는법(0, -0.1, 0, 0, 0, Math.PI), "#f02438"]];
+    for (const 쪽 of [-1, 1]) 목록.push(
+      [new THREE.CylinderGeometry(0.24, 0.24, 0.45, 16), 놓는법(쪽 * 0.55, 0.12, 0), "#f02438"],
+      [new THREE.CylinderGeometry(0.25, 0.25, 0.38, 16), 놓는법(쪽 * 0.55, 0.52, 0), "#f4f7ff"]);
+    return 목록;
+  },
+  // 서로 엇갈린 고리 속의 보석
+  "차원 이동"() {
+    const 테 = new THREE.TorusGeometry(0.9, 0.06, 8, 40);
+    return [[new THREE.OctahedronGeometry(0.5), 놓는법(0, 0, 0, 0, 0, 0, 0.8, 1.3, 0.8), "#d8c8ff"],
+      [테, 놓는법(0, 0, 0, 0.5, 0.6), "#8a5bff"], [테, 놓는법(0, 0, 0, 1.9, 0.3, 0, 0.86), "#5fd0ff"], [테, 놓는법(0, 0, 0, 0.2, -1.1, 0, 0.72), "#ff7af0"]];
+  },
+  // 앞뒤에 ×가 새겨진 동전
+  "점수 증폭기"() {
+    const 막대 = new THREE.BoxGeometry(0.2, 1.05, 0.34);
+    return [[new THREE.CylinderGeometry(0.85, 0.85, 0.2, 36), 놓는법(0, 0, 0, 1.57), "#19a04a"],
+      [new THREE.TorusGeometry(0.85, 0.12, 10, 36), 놓는법(0, 0, 0), "#b8ffc8"],
+      [막대, 놓는법(0, 0, 0, 0, 0, 0.785), "#f4fff6"], [막대, 놓는법(0, 0, 0, 0, 0, -0.785), "#f4fff6"]];
+  },
+  // 네 면에 물음표가 있는 상자
+  "랜덤 아이템"() {
+    const 목록 = [[new THREE.BoxGeometry(1.15, 1.15, 1.15), 놓는법(0, 0, 0), "#ffffff"]];
+    for (let i = 0; i < 4; i++) {
+      const 면 = new THREE.Matrix4().makeRotationY(i * Math.PI / 2);
+      const 붙이기 = (...값) => 면.clone().multiply(놓는법(...값));
+      목록.push([new THREE.TorusGeometry(0.2, 0.065, 8, 16, 4.3), 붙이기(0, 0.17, 0.6, 0, 0, -1.3), "#30203a"],
+        [new THREE.BoxGeometry(0.13, 0.2, 0.1), 붙이기(0, -0.12, 0.6), "#30203a"],
+        [new THREE.SphereGeometry(0.085, 10, 8), 붙이기(0, -0.35, 0.6), "#30203a"]);
+    }
+    return 목록;
+  },
+};
+// 아이템마다 도는 방법이 다르다: [축 x, y, z, 빠르기]
+const 아이템회전 = {
+  "보호막": [0, 1, 0, 1.6], "시간 왜곡": [0.25, 0, 1, 1.3], "초공간 부스트": [0, 1, 0, 5], "반물질 폭탄": [1, 1, 0.3, 2.2],
+  "중력 자석": [0, 1, 0.35, 2.4], "차원 이동": [0.6, 1, 0.8, 1.8], "점수 증폭기": [0, 1, 0, 3.2], "랜덤 아이템": [0.4, 1, 0, 2],
+};
+const 아이템색 = {}, 등급색 = {}, 아이템무리 = {};
+for (const [이름, 정보] of Object.entries(등급들)) 등급색[이름] = 색깔(정보.색);
+for (const [이름, 정보] of Object.entries(아이템들)) {
+  아이템색[이름] = 색깔(정보.색);
+  아이템무리[이름] = 무리만들기(합치기(아이템모양들[이름]()), new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.25, metalness: 0.35, envMapIntensity: 1.6, emissive: 아이템색[이름], emissiveIntensity: 0.3, fog: false,
+  }), 6);
+}
 
 const 임시행렬 = new THREE.Matrix4(), 임시자리 = new THREE.Vector3(), 임시크기 = new THREE.Vector3();
 const 임시회전 = new THREE.Quaternion(), 임시축 = new THREE.Vector3(), 임시색 = new THREE.Color();
@@ -257,7 +343,7 @@ const 빛놓기 = (x, y, z, 크기, 색, 밝기 = 1) => 놓기(무리.빛, x, y,
 // ---------- 우주선 모델 ----------
 const 우주선모델 = new THREE.Group();
 const 분사구 = [[-0.52, 0, 1.55], [0.52, 0, 1.55]];
-let 우주선방패;
+let 우주선방패, 우주선몸;
 {
   const 윤곽 = [[0.01, 2.1], [0.1, 1.9], [0.2, 1.45], [0.34, 0.7], [0.42, 0], [0.42, -0.7], [0.34, -1.2], [0.22, -1.35], [0.01, -1.35]]
     .reverse().map(([r, y]) => new THREE.Vector2(r, y));
@@ -283,7 +369,8 @@ let 우주선방패;
       [날개, 쪽 === 1 ? 놓는법(0, 0, 0, 눕히기) : 놓는법(0, 0, 0, 눕히기, 0, 0).multiply(놓는법(0, 0, 0.06, 0, Math.PI, 0)), "#aeb9cf"],
     );
   }
-  const 몸 = new THREE.Mesh(합치기(목록), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.45, envMapIntensity: 1.1 }));
+  const 몸 = new THREE.Mesh(합치기(목록), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.45, envMapIntensity: 1.1, transparent: true }));
+  우주선몸 = 몸; // 차원 이동 중에는 몸이 비쳐 보인다
   const 조종석 = new THREE.Mesh(new THREE.SphereGeometry(0.3, 20, 12),
     new THREE.MeshStandardMaterial({ color: 0x0a2450, roughness: 0.05, metalness: 0.9, envMapIntensity: 2.5 }));
   조종석.scale.set(0.85, 0.75, 2);
@@ -310,6 +397,14 @@ function 테두리빛(색, 세기, 밝기, 안쪽 = false) {
     side: 안쪽 ? THREE.BackSide : THREE.FrontSide,
   });
 }
+
+// 반물질 폭탄이 터질 때 퍼지는 빛의 막
+const 폭발막 = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), 테두리빛("#ff3fb4", 2.5, 1.6));
+폭발막.material.side = THREE.DoubleSide; // 막 안에서도 보이게
+폭발막.visible = false;
+폭발막.frustumCulled = false;
+폭발막.renderOrder = 5;
+세상.add(폭발막);
 
 // ---------- 포탈 ----------
 const 포탈모델 = new THREE.Group();
@@ -537,6 +632,7 @@ function 가까움(m, 목표거리, 폭) {
   const 거리 = Math.hypot(m.x - 그릴우주선.x, m.y - 그릴우주선.y, m.z - 그릴우주선.z);
   return Math.max(0, Math.min(1, 1 - (거리 - 목표거리) / 폭));
 }
+const 무지개 = new THREE.Color();
 let 그릴우주선 = { x: 0, y: 0, z: 0 };
 
 const 물건화가 = {
@@ -608,9 +704,34 @@ const 물건화가 = {
     빛놓기(m.x, m.y, m.z, m.r * 2.4, 색.노랑, 0.35);
   },
 
-  방패(m, 회전) {
-    놓기(무리.방패, m.x, m.y, m.z, 회전, m.r, m.r, m.r, 색.하늘);
-    빛놓기(m.x, m.y, m.z, m.r * 2.2, 색.하늘, 0.8);
+  아이템(m) {
+    const 이름 = m.아이템, 정보 = 아이템들[이름], 순위 = Object.keys(등급들).indexOf(정보.등급); // 일반 0 ~ 전설 3
+    const [ax, ay, az, 빠르기] = 아이템회전[이름];
+    임시회전.setFromAxisAngle(임시축.set(ax, ay, az).normalize(), m.나이 * 빠르기);
+    const y = m.y + Math.sin(m.나이 * 2) * 0.35; // 둥실둥실
+    const 숨쉬기 = 0.5 + 0.5 * Math.sin(m.나이 * 4);
+    const 빛 = 이름 === "랜덤 아이템" ? 무지개.setHSL((m.나이 * 0.35) % 1, 0.9, 0.6) : 아이템색[이름];
+    놓기(아이템무리[이름], m.x, y, m.z, 임시회전, m.r, m.r, m.r, 이름 === "랜덤 아이템" ? 빛 : 색.흰);
+    if (이름 === "보호막") 놓기(무리.방패, m.x, y, m.z, 임시회전, m.r * 1.25, m.r * 1.25, m.r * 1.25, 빛, 0.22);
+    빛놓기(m.x, y, m.z, m.r * (2.6 + 숨쉬기 * 0.5), 빛, 0.28);
+    // 등급이 높을수록 고리와 도는 불빛이 많아지고, 영웅부터는 멀리서도 보이는 빛기둥이 선다
+    const 테 = 등급색[정보.등급];
+    for (let i = 0; i <= 순위; i++) {
+      const 크기 = m.r * (1.75 + i * 0.28) + 숨쉬기 * 0.15;
+      if (i < 3) 놓기(무리.얇은고리, m.x, y, m.z, 카메라.quaternion, 크기, 크기, 1, 테, 0.9 - i * 0.2);
+      const 각 = m.나이 * 2.6 + (i / (순위 + 1)) * Math.PI * 2;
+      빛놓기(m.x + Math.cos(각) * m.r * 1.9, y + Math.sin(각 * 1.3) * m.r, m.z + Math.sin(각) * m.r * 1.9, 0.55, 테, 2);
+    }
+    if (순위 >= 2) {
+      // 아이템을 가리지 않게 위와 아래로 나눠 세운다
+      임시회전.identity();
+      const 길이 = 30 + 순위 * 10;
+      for (const 쪽 of [1, -1]) {
+        const 가운데 = y + 쪽 * (m.r * 2.3 + 길이 / 2);
+        놓기(무리.예고길, m.x, 가운데, m.z, 임시회전, 0.25 * 순위, 길이, 0.25 * 순위, 테, 0.12 + 숨쉬기 * 0.1);
+        놓기(무리.예고길, m.x, 가운데, m.z, 임시회전, 0.08 * 순위, 길이, 0.08 * 순위, 테, 0.4);
+      }
+    }
   },
 
   포탈(m) {
@@ -644,7 +765,7 @@ function 카메라따라가기(장면, dt) {
   const { 우주선 } = 장면;
   const 비율 = (우주선.빠르기 - 설정.우주선속도) / Math.max(1, 설정.부스트속도 - 설정.우주선속도);
   가속감 += (Math.max(0, Math.min(1, 비율)) - 가속감) * (1 - Math.exp(-6 * dt));
-  속도감 += ((장면.상태 === "이동중" ? 1 : 0) - 속도감) * (1 - Math.exp(-5 * dt));
+  속도감 += ((장면.상태 === "이동중" ? 1 : 장면.초공간 ? 0.6 : 0) - 속도감) * (1 - Math.exp(-5 * dt));
 
   // 방향: 우주선이 먼저 돌고 카메라가 조금 늦게 따라 돈다
   보는방향.setFromEuler(기체각.set(우주선.고도, 우주선.방위, 0, "YXZ"));
@@ -715,7 +836,7 @@ function 포탈화살표(포탈) {
   화살표.style.transform = `translate(-50%, -50%) rotate(${Math.atan2(-y, x)}rad)`;
 }
 
-// 장면 = { 우주선, 물건들, 잔상들, 조각들, 상태, 무적시간, 방패있음, 흔들림, 성운농도 }
+// 장면 = { 우주선, 물건들, 잔상들, 조각들, 상태, 무적시간, 흔들림, 성운농도, 그리고 켜져 있는 아이템 효과 }
 function 장면그리기(장면, dt) {
   const { 우주선 } = 장면;
   그릴우주선 = 우주선;
@@ -763,7 +884,28 @@ function 장면그리기(장면, dt) {
   }
   for (const p of 장면.조각들) 빛놓기(p.x, p.y, p.z, p.크기, p.색, Math.min(1, p.수명 * 2) * 1.5);
 
+  // 반물질 폭탄의 빛은 우주선에서 사방으로 퍼진다
+  폭발막.visible = !!장면.폭발;
+  if (장면.폭발) {
+    폭발막.position.set(우주선.x, 우주선.y, 우주선.z);
+    폭발막.scale.setScalar(Math.max(0.1, 장면.폭발.반지름));
+    폭발막.material.uniforms.uGain.value = 1.8 * (1 - 장면.폭발.반지름 / 장면.폭발.최대);
+  }
+  // 아이템을 얻으면 고리가 퍼지고, 자석을 켜면 고리가 모여든다
+  for (const { 색: 파동색, 나이 } of 장면.파동들) {
+    if (나이 < 0) continue;
+    const 크기 = 1.5 + 나이 * 14;
+    놓기(무리.얇은고리, 우주선.x, 우주선.y, 우주선.z, 카메라.quaternion, 크기, 크기, 1, 파동색, 1.2 * (1 - 나이 / 0.7));
+  }
+  if (장면.자석) for (let i = 0; i < 3; i++) {
+    const t = (보이는시간 * 0.9 + i / 3) % 1, 크기 = 2 + (1 - t) * 4;
+    놓기(무리.얇은고리, 우주선.x, 우주선.y, 우주선.z, 카메라.quaternion, 크기, 크기, 1, 아이템색["중력 자석"], t * 0.35);
+  }
+
   // 우주선
+  우주선몸.material.opacity = 장면.차원이동 ? 0.3 + 0.12 * Math.sin(보이는시간 * 9) : 1;
+  if (장면.차원이동) 빛놓기(우주선.x, 우주선.y, 우주선.z, 4.2, 아이템색["차원 이동"], 0.5);
+  if (장면.초공간) 빛놓기(우주선.x, 우주선.y, 우주선.z, 5, 아이템색["초공간 부스트"], 0.45);
   우주선모델.position.set(우주선.x, 우주선.y, 우주선.z);
   우주선모델.quaternion.copy(기체회전구하기(우주선, 기체회전값));
   // 부딪힌 뒤 무적일 때는 깜빡인다
