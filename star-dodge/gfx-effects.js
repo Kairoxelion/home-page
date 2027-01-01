@@ -189,7 +189,7 @@ for (const [x, y, z] of 분사구) for (const 속 of [true, false]) {
   우주선모델.add(m);
   분사들.push(m);
 }
-const 기본엔진색 = 색깔("#2f9bff"), 질주엔진색 = 색깔("#ff8a2a"), 차원엔진색 = 색깔("#9a5bff"), 지금엔진색 = 색깔("#2f9bff");
+const 기본엔진색 = 색깔(낀부품("불꽃").색), 질주엔진색 = 색깔("#ff8a2a"), 차원엔진색 = 색깔("#9a5bff"), 지금엔진색 = 색깔("#2f9bff");
 let 분사남음 = 0;
 function 엔진그리기(장면, dt) {
   const 힘 = 0.75 + 가속감 * 1.15 + 속도감 * 1.5, { vx, vy, vz } = 장면.우주선;

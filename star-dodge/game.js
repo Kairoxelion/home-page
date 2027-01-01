@@ -5,9 +5,6 @@
 //  3D 그림을 바꾸고 싶으면 graphics.js, 소리는 snd-로 시작하는 파일들
 // =====================================================
 
-const $ = (id) => document.getElementById(id);
-const canvas = $("canvas");
-
 // 우주선의 충돌 판정: 몸통 앞, 몸통 뒤, 양쪽 날개에 공을 하나씩 둔다 [x, y, z, 반지름]
 const 충돌공들 = [[0, 0, -1, 0.35], [0, 0, 0.5, 0.55], [-1.2, 0, 0.8, 0.3], [1.2, 0, 0.8, 0.3]];
 
@@ -86,6 +83,7 @@ const 가두기 = (값, 최대) => Math.max(-최대, Math.min(최대, 값));
 const 조이세기 = (값) => Math.sign(값) * Math.pow(Math.min(1, Math.max(0, Math.abs(값) - 0.07) / 0.6), 1.3);
 
 canvas.addEventListener("pointerdown", (e) => {
+  if (격납고중) return; // 격납고의 조작은 base-play.js에 있다
   if (e.pointerType === "mouse") {
     if (e.button === 0) 부스트누름 = true;
     return;
@@ -95,6 +93,7 @@ canvas.addEventListener("pointerdown", (e) => {
   터치시작 = { id: e.pointerId, px: e.clientX, py: e.clientY };
 });
 canvas.addEventListener("pointermove", (e) => {
+  if (격납고중) return;
   if (e.pointerType === "mouse") {
     // 마우스: 화면 가운데에서 멀수록 그쪽으로 크게 튼다
     const 칸 = canvas.getBoundingClientRect();
@@ -138,16 +137,24 @@ function 입력읽기() {
 function 게임시작() {
   소리준비();
   효과음("시작");
+  if (격납고중) 격납고나가기();
+  성능적용();
+  우주선고르기(기지.우주선);
+  기본엔진색.set(낀부품("불꽃").색);
+  기록시작();
   점수 = 0;
   생존시간 = 0;
   습관.x = 습관.y = 0;
   타이머.폭풍 = 0;
   목숨 = 설정.목숨;
   아이템초기화();
+  if (성능구하기().보호막) 효과켜기("보호막");
   Object.assign(우주선, 새우주선(), { vz: -설정.우주선속도 });
   손떼기();
   $("panel").hidden = true;
   스테이지시작(설정.시작스테이지);
+  임무표시();
+  기록하기();
 }
 
 function 스테이지시작(번호) {
@@ -188,6 +195,7 @@ function 점수얻기(얼마) {
   점수 += 얼마;
   스테이지점수 += 얼마;
   점수판그리기();
+  기록하기();
 }
 
 function 포탈들어가기() {
@@ -217,12 +225,17 @@ function 게임끝() {
   }
   $("title").textContent = 신기록 ? "신기록!" : "게임 오버";
   $("message").textContent = `${점수}점, 스테이지 ${스테이지} "${스테이지들[스테이지 - 1].이름}"까지 갔어요.`;
-  $("best").textContent = `최고 점수 ${최고점수}점`;
-  $("start").textContent = "다시 하기";
+  const 번것 = 정산하기();
+  $("best").textContent = `◈ ${번것.모두} 크레딧을 벌었어요${번것.임무 ? ` (임무 보상 ◈ ${번것.임무} 포함)` : ""} · 최고 점수 ${최고점수}점`;
+  $("start").textContent = "격납고로 돌아가기";
+  $("quick").textContent = "바로 다시 출격";
+  비행함 = true;
   $("panel").hidden = false;
   $("start").focus();
 }
-$("start").addEventListener("click", 게임시작);
+let 비행함 = false; // 한 번이라도 비행했으면 우주선을 타고 돌아오는 장면부터 보여 준다
+$("start").addEventListener("click", () => 격납고들어가기(비행함));
+$("quick").addEventListener("click", 게임시작);
 
 function 점수판그리기() {
   $("score").textContent = 점수;
@@ -524,6 +537,7 @@ function 폭풍진행(dt) {
     점수얻기(설정.폭풍점수);
     알리기(`폭풍 통과! +${설정.폭풍점수}<small>잘 버텼어요</small>`);
     효과음("통과");
+    기록하기("폭풍");
   }
 }
 function 폭풍끝내기() {
@@ -701,7 +715,7 @@ function 선과의거리(ax, ay, az, bx, by, bz, p) {
 function 틈재기(m, ax, ay, az, bx, by, bz, 거리) {
   if (거리 > m.r + 16) return 99; // 멀리 있으면 계산하지 않는다
   // 별과 아이템과 포탈은 넉넉하게 먹는다
-  if (좋은것.has(m.종류)) return 선과의거리(ax, ay, az, bx, by, bz, 공자리[1]) - m.r - (m.종류 === "포탈" ? 0 : 2);
+  if (좋은것.has(m.종류)) return 선과의거리(ax, ay, az, bx, by, bz, 공자리[1]) - m.r - (m.종류 === "포탈" ? 0 : 설정.줍는거리);
   // 모델이 울퉁불퉁해서 반지름을 조금 줄여 판정한다
   const 줄임 = m.종류 === "큰잔해" ? 0.65 : 0.88;
   let 틈 = 99;
@@ -890,6 +904,7 @@ function 스쳐감(m) {
   연속 = 연속시간 > 0 ? 연속 + 1 : 1;
   연속시간 = 4;
   const 배 = Math.min(3, 연속);
+  기록하기("스침");
   const 얻음 = 설정.스침점수 * (초근접 ? 2 : 1) * 배;
   점수얻기(얻음);
   보너스보이기(`${초근접 ? "초근접!" : "아슬아슬!"} +${얻음}${배 > 1 ? ` <small>연속 ×${배}</small>` : ""}`);
@@ -908,6 +923,7 @@ function 보너스보이기(글) {
 function 부딪힘(m) {
   if (m.종류 === "별") {
     m.사라짐 = true;
+    기록하기("별");
     점수얻기(설정.별점수);
     반짝이튀기기(m.x, m.y, m.z, 색.노랑, 14, 0.7);
     별소리();
@@ -916,6 +932,7 @@ function 부딪힘(m) {
     return;
   } else if (m.종류 === "아이템") {
     m.사라짐 = true;
+    기록하기("아이템");
     아이템얻기(m);
   } else if (효과남은("차원 이동")) {
     return; // 다른 차원에 있어서 그냥 지나간다
@@ -970,8 +987,11 @@ function 반복(시각) {
   이전시각 = 시각;
   // 다른 탭에 다녀와도 한꺼번에 움직이지 않게 최대 0.05초로 제한
   const dt = Math.max(0, Math.min(걸린시간, 0.05));
-  움직이기(dt);
-  그리기(dt);
+  if (격납고중) 격납고움직이기(dt);
+  else 움직이기(dt);
+  // 출격하는 순간에는 위에서 장면이 우주로 바뀐다
+  if (격납고중) 격납고그리기(dt);
+  else 그리기(dt);
   화질조절(걸린시간);
   requestAnimationFrame(반복);
 }
@@ -999,6 +1019,7 @@ for (const 이름 of Object.keys(그래픽품질들)) {
 if (최고점수 > 0) $("best").textContent = `최고 점수 ${최고점수}점`;
 그리기(0);
 $("start").disabled = false;
-$("start").textContent = "시작하기";
+$("start").textContent = "격납고로 들어가기";
+$("quick").disabled = false;
 requestAnimationFrame(반복);
 소리미리만들기();

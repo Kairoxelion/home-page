@@ -4,6 +4,8 @@
 //  Three.js라는 무료 3D 도구(THREE)를 사용합니다.
 // =====================================================
 
+const $ = (id) => document.getElementById(id);
+const canvas = $("canvas");
 const 시야거리 = 260; // 운석이 나타나는 먼 거리
 
 // ---------- 그래픽 품질 ----------
@@ -17,7 +19,7 @@ const 품질 = 그래픽품질들[품질이름];
 
 THREE.ColorManagement.legacyMode = false;
 const 화면 = new THREE.WebGLRenderer({
-  canvas: document.getElementById("canvas"),
+  canvas,
   antialias: false, // 계단 현상은 gfx-post.js에서 없앤다
   powerPreference: "high-performance",
 });

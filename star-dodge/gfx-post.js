@@ -180,10 +180,11 @@ const 앞장 = { 회전: new THREE.Quaternion(), 자리: new THREE.Vector3(), �
 // 우주의 한 점이 화면 어디에 보이는지 (0~1)
 function 화면자리(x, y, z, 결과) { 화면점.set(x, y, z).project(카메라); 결과.set(화면점.x * 0.5 + 0.5, 화면점.y * 0.5 + 0.5); return 화면점.z < 1; }
 
-function 마지막손질(dt) {
+// 방 = 그릴 장면. 우주(세상)나 격납고
+function 마지막손질(dt, 방 = 세상) {
   화면.info.reset();
   화면.setRenderTarget(큰그림);
-  화면.render(세상, 카메라);
+  화면.render(방, 카메라);
 
   if (품질.구석그늘) {
     그늘재질.uniforms.uProjY.value = 카메라.projectionMatrix.elements[5];
@@ -211,7 +212,7 @@ function 마지막손질(dt) {
   const u = 섞기재질.uniforms, c = 카메라.position;
   const 앞에있음 = 화면자리(c.x + 해방향.x * 1000, c.y + 해방향.y * 1000, c.z + 해방향.z * 1000, u.uSunUv.value);
   const 벗어남 = Math.max(Math.abs(u.uSunUv.value.x - 0.5), Math.abs(u.uSunUv.value.y - 0.5));
-  const 해보임 = 앞에있음 ? Math.max(0, Math.min(1, (0.72 - 벗어남) / 0.2)) : 0;
+  const 해보임 = 앞에있음 && 방 === 세상 ? Math.max(0, Math.min(1, (0.72 - 벗어남) / 0.2)) : 0;
   u.uSunOn.value = 품질.빛줄기 && 벗어남 < 0.5 && 해원반.visible ? 해보임 : 0;
   u.uRaysOn.value = 품질.빛줄기 ? 해보임 * 0.55 : 0;
   u.uSunCol.value.copy(햇빛.color);
@@ -223,7 +224,7 @@ function 마지막손질(dt) {
 
   // 조금 전 카메라가 있던 자리로 모션 블러의 방향을 구한다 (프레임 수와 상관없이 같은 길이로)
   지금자리.copy(c).add(온거리);
-  if (품질.모션블러 && 앞장.있음 && dt > 0) {
+  if (품질.모션블러 && 앞장.있음 && dt > 0 && 방 === 세상) {
     const 자리차 = 앞장.자리.sub(지금자리);
     if (자리차.length() > 40) 자리차.set(0, 0, 0);
     옛카메라.compose(자리차.add(c), 앞장.회전, 임시크기.set(1, 1, 1)).invert();
