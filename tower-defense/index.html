@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>슬라임 디펜스</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game">
+    <!-- 위쪽: 목숨, 돈, 웨이브 -->
+    <div id="hud">
+      <span>❤️ <b id="lives"></b></span>
+      <span>💰 <b id="money"></b></span>
+      <span>웨이브 <b id="wave"></b></span>
+      <button id="sound" type="button" aria-label="소리 켜기 또는 끄기">🔊</button>
+    </div>
+
+    <!-- 가운데: 게임 그림이 그려지는 도화지 -->
+    <div id="field">
+      <canvas id="canvas"></canvas>
+      <div id="notice" role="status"></div>
+    </div>
+
+    <!-- 아래쪽: 타워 고르기 (버튼은 game.js가 만든다) -->
+    <div id="shop"></div>
+
+    <!-- 지은 타워를 누르면 타워 고르기 대신 나오는 칸 -->
+    <div id="info" hidden>
+      <p id="infoText"></p>
+      <button id="upgrade" type="button"></button>
+      <button id="sell" type="button"></button>
+      <button id="close" type="button">닫기</button>
+    </div>
+
+    <div id="actions">
+      <button id="next" type="button">웨이브 시작</button>
+      <button id="speed" type="button" aria-label="게임 빠르기">▶ 1배</button>
+    </div>
+
+    <!-- 시작 화면과 끝 화면 -->
+    <div id="panel">
+      <h1 id="title">슬라임 디펜스</h1>
+      <p id="message">슬라임이 성에 들어오지 못하게<br>길옆 풀밭에 타워를 지으세요!</p>
+      <p id="rotate">📱 휴대폰을 세우면 더 크게 보여요</p>
+      <div id="levels"></div>
+      <p class="help">타워를 고르고 풀밭을 누르면 지어져요.<br>지은 타워를 누르면 강화하거나 팔 수 있어요.</p>
+    </div>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>

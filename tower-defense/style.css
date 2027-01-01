@@ -1,0 +1,118 @@
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+/* --u는 게임 화면 너비의 400분의 1. 글자와 버튼이 화면 크기에 맞춰 커지고 작아진다 */
+:root { --u: min(0.25vw, 0.145vh); }
+@supports (height: 1dvh) { :root { --u: min(0.25vw, 0.145dvh); } }
+
+body {
+  margin: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #16241a;
+  color: #fff;
+  font-size: calc(16 * var(--u));
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+
+button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid #7fd4ff; outline-offset: -3px; }
+[hidden] { display: none !important; }
+
+/* 전체 화면은 가로 400 : 세로 688 비율을 지킨다 */
+#game {
+  position: relative;
+  width: calc(400 * var(--u));
+  aspect-ratio: 400 / 688;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #22362a;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#hud { flex: 44; min-height: 0; display: flex; align-items: center; justify-content: space-between; padding-left: calc(14 * var(--u)); }
+#hud b { color: #ffd84d; }
+#sound { width: calc(44 * var(--u)); height: 100%; background: none; font-size: calc(20 * var(--u)); }
+
+/* 지도: 가로 10칸, 세로 13칸 */
+#field { position: relative; width: 100%; aspect-ratio: 400 / 520; }
+#canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; cursor: pointer; }
+#notice {
+  position: absolute;
+  left: 50%;
+  bottom: calc(10 * var(--u));
+  transform: translateX(-50%);
+  padding: calc(6 * var(--u)) calc(14 * var(--u));
+  border-radius: calc(999 * var(--u));
+  background: rgba(0, 0, 0, 0.75);
+  font-size: calc(14 * var(--u));
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#notice.show { opacity: 1; }
+
+#shop, #info { flex: 76; min-height: 0; display: flex; gap: calc(4 * var(--u)); padding: calc(4 * var(--u)); }
+#shop button {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: calc(2 * var(--u));
+  padding: calc(2 * var(--u)) calc(4 * var(--u));
+  border-radius: calc(10 * var(--u));
+  background: #35543f;
+  font-size: calc(13 * var(--u));
+  line-height: 1.35;
+  text-align: left;
+}
+#shop canvas { width: calc(34 * var(--u)); height: calc(34 * var(--u)); }
+#shop small { color: #ffd84d; font-size: calc(12 * var(--u)); white-space: nowrap; }
+#shop button.poor { opacity: 0.5; }
+#shop button.on { background: #4f8a60; box-shadow: inset 0 0 0 calc(3 * var(--u)) #ffd84d; }
+
+#info { align-items: center; }
+#info p { flex: 1.5; margin: 0; padding-left: calc(6 * var(--u)); font-size: calc(13 * var(--u)); line-height: 1.4; }
+#info button { flex: 1; height: 100%; border-radius: calc(10 * var(--u)); background: #35543f; font-size: calc(13 * var(--u)); line-height: 1.4; }
+#info #upgrade { background: #2f6f9f; }
+#info #sell { background: #8a4a3a; }
+#info #close { flex: 0.7; }
+#info button:disabled { opacity: 0.5; cursor: default; }
+
+#actions { flex: 48; min-height: 0; display: flex; gap: calc(4 * var(--u)); padding: 0 calc(4 * var(--u)) calc(4 * var(--u)); }
+#next { flex: 1; border-radius: calc(10 * var(--u)); background: #ffd84d; color: #1a1400; font-weight: bold; }
+#next:disabled { background: #4a5c50; color: #dfe8e2; cursor: default; }
+#speed { width: calc(90 * var(--u)); border-radius: calc(10 * var(--u)); background: #35543f; }
+
+#panel {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(18 * var(--u));
+  padding: calc(20 * var(--u));
+  text-align: center;
+  line-height: 1.6;
+  background: rgba(10, 22, 14, 0.82);
+}
+#panel h1 { margin: 0; font-size: calc(36 * var(--u)); color: #ffd84d; }
+#panel p { margin: 0; }
+#panel .help { font-size: calc(14 * var(--u)); color: #c5d8cb; }
+#levels { display: flex; flex-direction: column; gap: calc(10 * var(--u)); width: calc(230 * var(--u)); }
+#levels button { padding: calc(10 * var(--u)); border-radius: calc(14 * var(--u)); background: #ffd84d; color: #1a1400; font-size: calc(18 * var(--u)); font-weight: bold; line-height: 1.3; }
+#levels small { display: block; font-size: calc(12 * var(--u)); font-weight: normal; }
+
+/* 휴대폰을 눕혔을 때만 나오는 안내 */
+#rotate { display: none; }
+@media (orientation: landscape) and (max-height: 480px) {
+  #rotate { display: block; color: #ffd84d; }
+}
